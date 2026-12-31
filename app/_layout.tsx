@@ -1,5 +1,4 @@
-import { Fredoka_600SemiBold, Fredoka_700Bold } from '@expo-google-fonts/fredoka';
-import { Nunito_700Bold, Nunito_800ExtraBold, Nunito_900Black } from '@expo-google-fonts/nunito';
+import { Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold } from '@expo-google-fonts/nunito';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -12,24 +11,25 @@ import { COLORS, FONT_FAMILY } from '../src/theme/tokens';
 
 export default function RootLayout() {
   useFonts({
-    Fredoka_600SemiBold,
-    Fredoka_700Bold,
+    Nunito_600SemiBold,
     Nunito_700Bold,
     Nunito_800ExtraBold,
-    Nunito_900Black,
   });
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
 
-    // Load rounded Duolingo-style Latin + CJK web fonts via fast China-accessible mirror
-    const linkId = 'sparkfit-rounded-fonts';
+    // Load 100% Simplified-Chinese Noto Sans SC (400-800) + clean geometric Nunito for Latin & digits
+    const linkId = 'sparkfit-clean-fonts';
+    const oldLink = document.getElementById('sparkfit-rounded-fonts');
+    if (oldLink) oldLink.remove();
+
     if (!document.getElementById(linkId)) {
       const link = document.createElement('link');
       link.id = linkId;
       link.rel = 'stylesheet';
       link.href =
-        'https://fonts.loli.net/css2?family=Fredoka:wght@600;700&family=Nunito:wght@700;800;900&family=M+PLUS+Rounded+1c:wght@500;700;800;900&family=Noto+Sans+SC:wght@500;700;900&display=swap';
+        'https://fonts.loli.net/css2?family=Nunito:wght@600;700;800&family=Noto+Sans+SC:wght@400;500;600;700;800&display=swap';
       document.head.appendChild(link);
     }
 
@@ -46,6 +46,7 @@ export default function RootLayout() {
         font-family: ${FONT_FAMILY};
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
+        text-rendering: optimizeLegibility;
       }
       [class*="css-text-"]:not([style*="font-family"]),
       [class*="r-fontFamily-"]:not([style*="font-family"]) {

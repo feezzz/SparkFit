@@ -438,7 +438,7 @@ const styles = StyleSheet.create({
   },
   hudValue: {
     fontSize: 13,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   hudDate: {
     fontSize: 12,
@@ -486,7 +486,7 @@ const styles = StyleSheet.create({
   },
   unitPlanText: {
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.white,
   },
   resetPill: {
@@ -502,7 +502,7 @@ const styles = StyleSheet.create({
   },
   unitTitle: {
     fontSize: 19,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.white,
     letterSpacing: -0.2,
   },
@@ -527,7 +527,7 @@ const styles = StyleSheet.create({
   },
   unitProgNum: {
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.white,
     flexShrink: 0,
   },
@@ -567,12 +567,12 @@ const styles = StyleSheet.create({
   },
   duoPillWhiteText: {
     fontSize: 13,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.white,
   },
   duoPillDarkText: {
     fontSize: 13,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkStrong,
   },
   pressedDown: {
@@ -591,7 +591,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkStrong,
   },
   questSumPill: {
@@ -604,7 +604,7 @@ const styles = StyleSheet.create({
   },
   questSumText: {
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.goldDark,
   },
   questsRow: {
@@ -641,12 +641,12 @@ const styles = StyleSheet.create({
   },
   questXp: {
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.goldDark,
   },
   questTitle: {
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkStrong,
     marginBottom: 6,
   },
@@ -679,7 +679,7 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 18,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkStrong,
   },
   emptyBtnRow: {
@@ -700,7 +700,7 @@ const styles = StyleSheet.create({
   },
   duoOutlineText: {
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkStrong,
   },
   duoBlueBtn: {
@@ -714,7 +714,7 @@ const styles = StyleSheet.create({
   },
   duoBlueText: {
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.white,
   },
   addMoreCard: {
@@ -731,7 +731,7 @@ const styles = StyleSheet.create({
   },
   addMoreText: {
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.blueDark,
   },
   bottomDock: {
@@ -765,7 +765,7 @@ const styles = StyleSheet.create({
   duoCtaText: {
     color: COLORS.white,
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   ctaBadge: {
     backgroundColor: 'rgba(255,255,255,0.24)',
@@ -776,6 +776,6 @@ const styles = StyleSheet.create({
   ctaBadgeText: {
     color: COLORS.white,
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
   },
 });

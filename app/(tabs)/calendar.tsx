@@ -300,7 +300,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 24,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkStrong,
   },
   monthPill: {
@@ -316,7 +316,7 @@ const styles = StyleSheet.create({
   },
   monthPillText: {
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.primaryDark,
   },
   content: {
@@ -337,7 +337,7 @@ const styles = StyleSheet.create({
   },
   statNum: {
     fontSize: 22,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkStrong,
   },
   statTag: {
@@ -383,12 +383,12 @@ const styles = StyleSheet.create({
   },
   todayBtnText: {
     fontSize: 13,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.primaryDark,
   },
   calTitle: {
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkStrong,
   },
   weekRow: {
@@ -399,7 +399,7 @@ const styles = StyleSheet.create({
     flex: 1,
     textAlign: 'center',
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkMuted,
   },
   gridWrap: {
@@ -444,12 +444,12 @@ const styles = StyleSheet.create({
   },
   dayNumChecked: {
     color: COLORS.white,
-    fontWeight: '900',
+    fontWeight: '700',
     fontSize: 12,
   },
   dayNumToday: {
     color: COLORS.blueDark,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   detailCard: {
     ...DUO_CARD,
@@ -463,7 +463,7 @@ const styles = StyleSheet.create({
   },
   detailDate: {
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkStrong,
   },
   statusChip: {
@@ -482,11 +482,11 @@ const styles = StyleSheet.create({
   },
   statusChipText: {
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   detailTitle: {
     fontSize: 17,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkStrong,
     marginBottom: 10,
   },
@@ -527,12 +527,12 @@ const styles = StyleSheet.create({
   },
   exName: {
     fontSize: 13,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkStrong,
   },
   exCount: {
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.duoGreenDark,
   },
   setChips: {
@@ -572,7 +572,7 @@ const styles = StyleSheet.create({
   goBtnText: {
     color: COLORS.white,
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   emptyText: {
     fontSize: 13,

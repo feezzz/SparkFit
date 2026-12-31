@@ -311,14 +311,14 @@ const styles = StyleSheet.create({
   },
   ringText: {
     fontSize: 10,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   titleBlock: {
     flex: 1,
   },
   exerciseName: {
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkStrong,
   },
   chipsRow: {
@@ -385,7 +385,7 @@ const styles = StyleSheet.create({
   },
   colHeader: {
     fontSize: 10,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkMuted,
     textAlign: 'center',
   },
@@ -438,7 +438,7 @@ const styles = StyleSheet.create({
   },
   setBadgeText: {
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkSecondary,
   },
   setBadgeTextDone: {
@@ -472,7 +472,7 @@ const styles = StyleSheet.create({
     minWidth: 32,
     textAlign: 'center',
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkStrong,
     paddingVertical: 0,
   },
@@ -513,7 +513,7 @@ const styles = StyleSheet.create({
   },
   miniChipBtnText: {
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.blueDark,
   },
   miniDelBtn: {

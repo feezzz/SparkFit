@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
   },
   headline: {
     fontSize: 24,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.white,
     marginTop: 6,
   },
@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
   },
   levelUpText: {
     fontSize: 13,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.goldDark,
   },
   statsRow: {
@@ -192,7 +192,7 @@ const styles = StyleSheet.create({
   },
   statNum: {
     fontSize: 17,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   statTag: {
     fontSize: 11,
@@ -211,7 +211,7 @@ const styles = StyleSheet.create({
   },
   badgesTitle: {
     fontSize: 13,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkStrong,
     marginBottom: 10,
   },
@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
   },
   badgeName: {
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkStrong,
     marginTop: 4,
   },
@@ -251,6 +251,6 @@ const styles = StyleSheet.create({
   duoConfirmText: {
     color: COLORS.white,
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: '700',
   },
 });

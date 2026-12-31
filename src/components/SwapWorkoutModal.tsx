@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 18,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkStrong,
   },
   content: {
@@ -215,7 +215,7 @@ const styles = StyleSheet.create({
   },
   customTitle: {
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkStrong,
   },
   customChip: {
@@ -228,7 +228,7 @@ const styles = StyleSheet.create({
   },
   customChipText: {
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.purpleDark,
   },
   customGoBtn: {
@@ -253,7 +253,7 @@ const styles = StyleSheet.create({
   },
   planName: {
     fontSize: 15,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkStrong,
   },
   planCountPill: {
@@ -266,7 +266,7 @@ const styles = StyleSheet.create({
   },
   planCountText: {
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkSecondary,
   },
   dayCard: {
@@ -287,7 +287,7 @@ const styles = StyleSheet.create({
   },
   dayTitle: {
     fontSize: 15,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkStrong,
   },
   tagsRow: {
@@ -315,7 +315,7 @@ const styles = StyleSheet.create({
   },
   catChipText: {
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   pickBtn: {
     backgroundColor: COLORS.duoGreen,
@@ -327,7 +327,7 @@ const styles = StyleSheet.create({
   },
   pickBtnText: {
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.white,
   },
 });

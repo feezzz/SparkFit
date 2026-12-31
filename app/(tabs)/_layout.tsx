@@ -106,7 +106,7 @@ function SparkFitTabBar({ state, emitter, navigateToTab, insets }: SparkTabBarPr
                 <Text
                   style={[
                     styles.tabLabel,
-                    isFocused && { color: meta.activeColor, fontWeight: '900' },
+                    isFocused && { color: meta.activeColor, fontWeight: '700' },
                   ]}
                 >
                   {meta.label}

@@ -343,7 +343,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 24,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkStrong,
   },
   createBtn: {
@@ -364,7 +364,7 @@ const styles = StyleSheet.create({
   createBtnText: {
     color: COLORS.white,
     fontSize: 13,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   content: {
     paddingHorizontal: 14,
@@ -395,7 +395,7 @@ const styles = StyleSheet.create({
   },
   activeTagText: {
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.white,
   },
   freeSwitchBtn: {
@@ -411,7 +411,7 @@ const styles = StyleSheet.create({
   },
   activeTitle: {
     fontSize: 21,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.white,
   },
   freeHeroRow: {
@@ -455,7 +455,7 @@ const styles = StyleSheet.create({
   },
   dayTileTop: {
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.white,
   },
   sectionRow: {
@@ -467,12 +467,12 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 15,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkStrong,
   },
   sectionCount: {
     fontSize: 13,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkMuted,
   },
   planCard: {
@@ -503,7 +503,7 @@ const styles = StyleSheet.create({
   },
   planName: {
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkStrong,
   },
   metaChipsRow: {
@@ -542,7 +542,7 @@ const styles = StyleSheet.create({
   },
   dotText: {
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   dotTextTrain: {
     color: COLORS.primaryDark,
@@ -575,7 +575,7 @@ const styles = StyleSheet.create({
   },
   dayBadgeText: {
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.blueDark,
   },
   dayTitle: {
@@ -606,7 +606,7 @@ const styles = StyleSheet.create({
   useBtnText: {
     color: COLORS.white,
     fontSize: 13,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   activePillBtn: {
     flex: 1,
@@ -623,7 +623,7 @@ const styles = StyleSheet.create({
   activePillBtnText: {
     color: COLORS.duoGreenDark,
     fontSize: 13,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   editBtn: {
     flexDirection: 'row',
@@ -640,7 +640,7 @@ const styles = StyleSheet.create({
   },
   editBtnText: {
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.ink,
   },
   delBtn: {

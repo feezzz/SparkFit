@@ -377,7 +377,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 24,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkStrong,
   },
   offlinePill: {
@@ -393,7 +393,7 @@ const styles = StyleSheet.create({
   },
   offlineText: {
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.duoGreenDark,
   },
   content: {
@@ -428,7 +428,7 @@ const styles = StyleSheet.create({
   },
   nickname: {
     fontSize: 19,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkStrong,
   },
   penBtn: {
@@ -467,7 +467,7 @@ const styles = StyleSheet.create({
   saveBtnText: {
     color: COLORS.white,
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   levelRow: {
     flexDirection: 'row',
@@ -485,12 +485,12 @@ const styles = StyleSheet.create({
   },
   levelPillText: {
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.goldDark,
   },
   xpFrac: {
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkSecondary,
   },
   avatarRow: {
@@ -543,7 +543,7 @@ const styles = StyleSheet.create({
   },
   overviewNum: {
     fontSize: 19,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkStrong,
   },
   overviewLabel: {
@@ -564,7 +564,7 @@ const styles = StyleSheet.create({
   },
   weekTitle: {
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkStrong,
   },
   weekGoalPill: {
@@ -577,7 +577,7 @@ const styles = StyleSheet.create({
   },
   weekGoalText: {
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.primaryDark,
   },
   weekBubblesRow: {
@@ -624,7 +624,7 @@ const styles = StyleSheet.create({
   },
   weekDayToday: {
     color: COLORS.blueDark,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   toolsRow: {
     flexDirection: 'row',
@@ -652,7 +652,7 @@ const styles = StyleSheet.create({
   },
   toolCardTitle: {
     fontSize: 15,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkStrong,
   },
   toolBadge: {
@@ -663,7 +663,7 @@ const styles = StyleSheet.create({
   },
   toolBadgeText: {
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.primaryDark,
   },
   badgeHeader: {
@@ -674,7 +674,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 15,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkStrong,
   },
   badgeCountPill: {
@@ -687,7 +687,7 @@ const styles = StyleSheet.create({
   },
   badgeCountText: {
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.goldDark,
   },
   badgePopover: {
@@ -702,7 +702,7 @@ const styles = StyleSheet.create({
   },
   popTitle: {
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkStrong,
   },
   popDesc: {
@@ -744,7 +744,7 @@ const styles = StyleSheet.create({
   },
   badgeName: {
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.inkStrong,
     marginTop: 6,
     textAlign: 'center',
@@ -761,7 +761,7 @@ const styles = StyleSheet.create({
   },
   earnedText: {
     fontSize: 10,
-    fontWeight: '900',
+    fontWeight: '700',
     color: COLORS.goldDark,
   },
   progWrap: {

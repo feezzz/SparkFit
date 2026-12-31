@@ -71,13 +71,13 @@ export const COLORS = {
 } as const;
 
 export const FONT_FAMILY = Platform.select({
-  web: '"Nunito", "M PLUS Rounded 1c", "Noto Sans SC", "PingFang SC", "HarmonyOS Sans SC", -apple-system, BlinkMacSystemFont, sans-serif',
+  web: '"Nunito", "Noto Sans SC", "PingFang SC", "HarmonyOS Sans SC", -apple-system, BlinkMacSystemFont, sans-serif',
   default: 'Nunito_700Bold',
 });
 
 export const FONT_DISPLAY = Platform.select({
-  web: '"Fredoka", "M PLUS Rounded 1c", "Noto Sans SC", "PingFang SC", sans-serif',
-  default: 'Fredoka_700Bold',
+  web: '"Nunito", "Noto Sans SC", "PingFang SC", sans-serif',
+  default: 'Nunito_800ExtraBold',
 });
 
 export const TABULAR_NUMS: TextStyle = {
