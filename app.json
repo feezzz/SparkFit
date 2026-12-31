@@ -13,6 +13,7 @@
     },
     "android": {
       "package": "com.sparkfit.checkin",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#FFF3EC",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
