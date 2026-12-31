@@ -32,7 +32,7 @@ const TAB_META: Record<string, TabMeta> = {
     activeBg: COLORS.blueSoft,
   },
   calendar: {
-    label: '日历',
+    label: '记录',
     activeIcon: 'calendar',
     inactiveIcon: 'calendar-outline',
     activeColor: COLORS.duoGreenDark,
@@ -114,7 +114,7 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="index" options={{ title: '今日' }} />
       <Tabs.Screen name="plans" options={{ title: '计划' }} />
-      <Tabs.Screen name="calendar" options={{ title: '日历' }} />
+      <Tabs.Screen name="calendar" options={{ title: '记录' }} />
       <Tabs.Screen name="profile" options={{ title: '我的' }} />
     </Tabs>
   );

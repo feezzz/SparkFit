@@ -1,4 +1,5 @@
 import type {
+  AppDataState,
   DailyWorkoutLog,
   Exercise,
   PlanDay,
@@ -22,8 +23,10 @@ export function createId(prefix: string): string {
 export function createExerciseLogFromExercise(
   exercise: Exercise,
   overrides?: Partial<PlanExerciseItem>,
-  memory?: ExerciseMemorySnapshot | null
+  memory?: ExerciseMemorySnapshot | null,
+  options?: { markCompleted?: boolean; loggedAt?: string }
 ): WorkoutExerciseLog {
+  const completed = options?.markCompleted === true;
   const setCount = Math.max(1, overrides?.targetSets ?? exercise.defaultSets ?? 3);
   const lastSets = memory?.lastSets;
   const sets: WorkoutSetLog[] = Array.from({ length: setCount }, (_, index) => {
@@ -33,14 +36,14 @@ export function createExerciseLogFromExercise(
         id: createId('set'),
         durationSec:
           previous?.durationSec ?? overrides?.targetDurationSec ?? exercise.defaultDurationSec ?? 60,
-        completed: false,
+        completed,
       };
     }
     return {
       id: createId('set'),
       weightKg: previous?.weightKg ?? overrides?.targetWeightKg ?? exercise.defaultWeightKg ?? 0,
       reps: previous?.reps ?? overrides?.targetReps ?? exercise.defaultReps ?? 12,
-      completed: false,
+      completed,
     };
   });
 
@@ -51,6 +54,43 @@ export function createExerciseLogFromExercise(
     category: exercise.category,
     metricType: exercise.metricType,
     sets,
+    ...(completed && { loggedAt: options.loggedAt }),
+  };
+}
+
+export interface AddExercisesOptions {
+  markAsPracticed?: boolean;
+}
+
+export function applyAddExercisesToToday(
+  current: DailyWorkoutLog,
+  state: Pick<AppDataState, 'exercises' | 'logs'>,
+  exerciseIds: string[],
+  nowIso: string,
+  options?: AddExercisesOptions
+): DailyWorkoutLog {
+  const markCompleted = options?.markAsPracticed ?? current.status === 'completed';
+  const byId = new Map(state.exercises.map((exercise) => [exercise.id, exercise]));
+  const appended: WorkoutExerciseLog[] = [];
+  for (const id of exerciseIds) {
+    const exercise = byId.get(id);
+    if (!exercise) continue;
+    const memory = getExerciseMemory(state.logs, id, current.date);
+    appended.push(createExerciseLogFromExercise(exercise, undefined, memory, {
+      markCompleted,
+      loggedAt: nowIso,
+    }));
+  }
+  if (!appended.length) return current;
+
+  const wasRest = current.status === 'rest';
+  return {
+    ...current,
+    status: wasRest ? 'planned' : current.status,
+    title: wasRest || !current.exercises.length ? '今日自选训练' : current.title,
+    exercises: [...current.exercises, ...appended],
+    isCustomOverride: true,
+    updatedAt: nowIso,
   };
 }
 
@@ -170,10 +210,10 @@ export function summarizeLogProgress(log: DailyWorkoutLog): {
   for (const ex of log.exercises) {
     for (const s of ex.sets) {
       totalSets += 1;
-      if (s.completed) {
+      if (s.completed === true) {
         completedSets += 1;
         if (ex.metricType === 'duration') {
-          totalDurationSec += s.durationSec ?? 0;
+          totalDurationSec += Math.max(0, s.durationSec ?? 0);
         } else {
           const w = Math.max(0, s.weightKg ?? 0);
           const r = Math.max(0, s.reps ?? 0);

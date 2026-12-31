@@ -18,9 +18,14 @@ import { SparkyMascot } from './SparkyMascot';
 interface CheckInModalProps {
   celebration: CheckInCelebration | null;
   onClose: () => void;
+  onAddPracticedExercises?: () => void;
 }
 
-export function CheckInModal({ celebration, onClose }: CheckInModalProps) {
+export function CheckInModal({
+  celebration,
+  onClose,
+  onAddPracticedExercises,
+}: CheckInModalProps) {
   const scaleAnim = useRef(new Animated.Value(0.9)).current;
 
   useEffect(() => {
@@ -80,9 +85,11 @@ export function CheckInModal({ celebration, onClose }: CheckInModalProps) {
                 <View style={[styles.statBox, { borderBottomColor: COLORS.gold }]}>
                   <Ionicons name="flash" size={16} color={COLORS.goldDark} />
                   <Text style={[styles.statNum, TABULAR_NUMS, { color: COLORS.goldDark }]}>
-                    +{celebration.xpGained}
+                    {celebration.xpGained > 0 ? `+${celebration.xpGained}` : celebration.newTotalXp}
                   </Text>
-                  <Text style={styles.statTag}>XP</Text>
+                  <Text style={styles.statTag}>
+                    {celebration.xpGained > 0 ? 'XP' : '总 XP'}
+                  </Text>
                 </View>
 
                 <View style={[styles.statBox, { borderBottomColor: COLORS.primary }]}>
@@ -102,6 +109,37 @@ export function CheckInModal({ celebration, onClose }: CheckInModalProps) {
                 </View>
               </View>
 
+              {/* Practiced Projects Summary or Check-In-First Prompt */}
+              {celebration.practicedExerciseNames.length > 0 ? (
+                <View style={styles.practicedBox}>
+                  <View style={styles.practicedHead}>
+                    <Ionicons name="checkmark-done" size={15} color={COLORS.duoGreenDark} />
+                    <Text style={styles.practicedTitle}>
+                      今日已练项目（{celebration.practicedExerciseCount} 项 · 自动保存历史）
+                    </Text>
+                  </View>
+                  <View style={styles.practicedChips}>
+                    {celebration.practicedExerciseNames.map((name, idx) => (
+                      <View key={`${name}_${idx}`} style={styles.practicedChip}>
+                        <Text style={styles.practicedChipText}>{name}</Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              ) : (
+                <View style={styles.addPromptBox}>
+                  <View style={styles.practicedHead}>
+                    <Ionicons name="sparkles" size={15} color={COLORS.purple} />
+                    <Text style={[styles.practicedTitle, { color: COLORS.purpleDark }]}>
+                      已打卡！接着记录今天练了什么项目
+                    </Text>
+                  </View>
+                  <Text style={styles.addPromptSub}>
+                    随时把今天做过的项目添加上去，当天可随时查看，过了今天自动保存到历史记录。
+                  </Text>
+                </View>
+              )}
+
               {celebration.newlyUnlockedBadges.length > 0 && (
                 <View style={styles.badgesWrap}>
                   <View style={styles.badgesHeadRow}>
@@ -119,14 +157,46 @@ export function CheckInModal({ celebration, onClose }: CheckInModalProps) {
                 </View>
               )}
 
-              <Pressable
-                onPress={onClose}
-                style={({ pressed }) => [styles.confirmBtn, pressed && { opacity: 0.84 }]}
-                accessibilityRole="button"
-                accessibilityLabel="关闭打卡战报"
-              >
-                <Text style={styles.confirmText}>继续加油</Text>
-              </Pressable>
+              {onAddPracticedExercises ? (
+                <View style={styles.modalActions}>
+                  <Pressable
+                    onPress={() => {
+                      onClose();
+                      onAddPracticedExercises();
+                    }}
+                    style={({ pressed }) => [styles.addProjectsBtn, pressed && { opacity: 0.84 }]}
+                    accessibilityRole="button"
+                    accessibilityLabel="添加今天练过的项目"
+                  >
+                    <Ionicons name="add-circle" size={18} color={COLORS.white} />
+                    <Text style={styles.addProjectsText}>
+                      {celebration.practicedExerciseCount > 0
+                        ? '继续添加已练项目'
+                        : '添加今日已练项目'}
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={onClose}
+                    style={({ pressed }) => [styles.secondaryCloseBtn, pressed && { opacity: 0.8 }]}
+                    accessibilityRole="button"
+                    accessibilityLabel="关闭打卡战报"
+                  >
+                    <Text style={styles.secondaryCloseText}>
+                      {celebration.practicedExerciseCount > 0 ? '完成' : '稍后再添'}
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <Pressable
+                  onPress={onClose}
+                  style={({ pressed }) => [styles.confirmBtn, pressed && { opacity: 0.84 }]}
+                  accessibilityRole="button"
+                  accessibilityLabel="关闭打卡战报"
+                >
+                  <Text style={styles.confirmText}>继续加油</Text>
+                </Pressable>
+              )}
             </View>
           </ScrollView>
         </Animated.View>
@@ -282,6 +352,89 @@ const styles = StyleSheet.create({
   confirmText: {
     color: COLORS.obsidian,
     fontSize: 16,
+    fontWeight: '700',
+  },
+  practicedBox: {
+    backgroundColor: COLORS.duoGreenSoft,
+    borderRadius: 16,
+    borderWidth: 1.2,
+    borderColor: COLORS.duoGreenBorder,
+    padding: 12,
+    marginBottom: 14,
+  },
+  addPromptBox: {
+    backgroundColor: COLORS.purpleSoft,
+    borderRadius: 16,
+    borderWidth: 1.2,
+    borderColor: COLORS.purpleBorder,
+    padding: 12,
+    marginBottom: 14,
+  },
+  practicedHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 8,
+  },
+  practicedTitle: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.duoGreenDark,
+  },
+  practicedChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  practicedChip: {
+    backgroundColor: COLORS.white,
+    borderRadius: 9,
+    borderWidth: 1,
+    borderColor: COLORS.duoGreenBorder,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+  },
+  practicedChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.inkStrong,
+  },
+  addPromptSub: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: COLORS.inkSecondary,
+    lineHeight: 18,
+  },
+  modalActions: {
+    gap: 8,
+  },
+  addProjectsBtn: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: COLORS.purple,
+    borderRadius: 16,
+    borderBottomWidth: 4,
+    borderBottomColor: COLORS.purpleDark,
+  },
+  addProjectsText: {
+    color: COLORS.white,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  secondaryCloseBtn: {
+    minHeight: 44,
+    backgroundColor: COLORS.cardSoft,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondaryCloseText: {
+    color: COLORS.inkSecondary,
+    fontSize: 14,
     fontWeight: '700',
   },
 });

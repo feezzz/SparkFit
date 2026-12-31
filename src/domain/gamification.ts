@@ -252,7 +252,7 @@ export function computeGamificationStats(
     for (const ex of log.exercises) {
       let exHasDoneSet = false;
       for (const s of ex.sets) {
-        if (s.completed) {
+        if (s.completed === true) {
           dayCompletedSets += 1;
           exHasDoneSet = true;
           if (ex.metricType === 'duration') {
@@ -262,7 +262,7 @@ export function computeGamificationStats(
           }
         }
       }
-      if (exHasDoneSet || log.exercises.length > 0) {
+      if (exHasDoneSet) {
         trainedCategories.add(ex.category);
       }
     }

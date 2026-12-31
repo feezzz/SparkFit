@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { PRESET_EXERCISES } from '../data/presetExercises';
 import { PRESET_PLANS } from '../data/presetPlans';
 import { parseAndValidateBackup, serializeBackup } from '../domain/backup';
@@ -11,13 +12,21 @@ import {
 import { getTodayDateString } from '../domain/dateUtils';
 import { computeGamificationStats, reconcileUnlockedBadges } from '../domain/gamification';
 import {
+  applyAddExercisesToToday,
   buildDailyLogFromPlanDay,
-  createExerciseLogFromExercise,
   createId,
   resolveDailyWorkoutLog,
-  summarizeLogProgress,
+  type AddExercisesOptions,
 } from '../domain/planResolver';
-import { getExerciseMemory } from '../domain/workoutMemory';
+import {
+  applyTodayCheckIn,
+  applyToggleExerciseCompleted,
+  applyWorkoutLogUpdate,
+  buildWorkoutHistory,
+  getTodayPracticedSummary,
+  withUpdatedSets,
+  type CheckInOptions,
+} from '../domain/workoutHistory';
 import { asyncStorageAdapter, type StorageAdapter } from '../storage/storageAdapter';
 import type {
   AppDataState,
@@ -27,6 +36,8 @@ import type {
   GamificationStats,
   PlanDay,
   UserProfile,
+  WorkoutExerciseLog,
+  WorkoutHistoryEntry,
   WorkoutPlan,
 } from '../types/fitness';
 import { triggerLightImpact, triggerMediumImpact, triggerSuccessNotification } from '../utils/haptics';
@@ -59,6 +70,9 @@ export interface FitnessContextValue {
   data: AppDataState;
   todayDate: string;
   todayLog: DailyWorkoutLog;
+  todayPracticed: WorkoutHistoryEntry;
+  historyEntries: WorkoutHistoryEntry[];
+  archivedHistoryEntries: WorkoutHistoryEntry[];
   dailyQuests: DailyQuestSummary;
   weeklyGoal: WeeklyGoalSummary;
   stats: GamificationStats;
@@ -66,6 +80,7 @@ export interface FitnessContextValue {
   lastCelebration: CheckInCelebration | null;
 
   // Today execution
+  toggleExerciseCompleted: (exerciseLogId: string) => void;
   toggleSetCompleted: (exerciseLogId: string, setId: string) => void;
   updateSetValue: (
     exerciseLogId: string,
@@ -74,12 +89,15 @@ export interface FitnessContextValue {
   ) => void;
   addSetToExercise: (exerciseLogId: string) => void;
   removeSetFromExercise: (exerciseLogId: string, setId: string) => void;
-  addExercisesToToday: (exerciseIds: string[]) => void;
+  addExercisesToToday: (exerciseIds: string[], options?: AddExercisesOptions) => void;
+  addPracticedExercisesToToday: (exerciseIds: string[]) => void;
   removeExerciseFromToday: (exerciseLogId: string) => void;
   swapTodayWorkout: (planDay: PlanDay, sourcePlan?: WorkoutPlan) => void;
   setTodayRestDay: (isRest: boolean) => void;
   resetTodayToPlan: () => void;
-  completeTodayCheckIn: () => CheckInCelebration;
+  // Keep the no-argument overload for direct use as a Pressable handler.
+  completeTodayCheckIn(): CheckInCelebration;
+  completeTodayCheckIn(options?: CheckInOptions): CheckInCelebration;
   dismissCelebration: () => void;
 
   // Plans
@@ -117,7 +135,14 @@ export function FitnessProvider({
   children,
   storage = asyncStorageAdapter,
 }: FitnessProviderProps) {
-  const [data, setData] = useState<AppDataState>(() => createInitialAppData());
+  const [data, setRenderedData] = useState<AppDataState>(() => createInitialAppData());
+  const dataRef = useRef(data);
+  // Commands in the same React batch must see preceding edits before the next render.
+  const setData = useCallback((update: React.SetStateAction<AppDataState>) => {
+    const next = typeof update === 'function' ? update(dataRef.current) : update;
+    dataRef.current = next;
+    setRenderedData(next);
+  }, []);
   const [hydrated, setHydrated] = useState(false);
   const [todayDate, setTodayDate] = useState<string>(() => getTodayDateString());
   const [lastCelebration, setLastCelebration] = useState<CheckInCelebration | null>(null);
@@ -135,15 +160,21 @@ export function FitnessProvider({
     return () => {
       active = false;
     };
-  }, [storage]);
+  }, [storage, setData]);
 
-  // Refresh todayDate periodically in case app stays open past midnight
   useEffect(() => {
-    const timer = setInterval(() => {
-      const current = getTodayDateString();
-      setTodayDate((prev) => (prev === current ? prev : current));
-    }, 60_000);
-    return () => clearInterval(timer);
+    const refreshDate = () => setTodayDate(getTodayDateString());
+    const timer = setInterval(refreshDate, 60_000);
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refreshDate();
+    });
+    const webDocument = typeof document === 'undefined' ? undefined : document;
+    webDocument?.addEventListener('visibilitychange', refreshDate);
+    return () => {
+      clearInterval(timer);
+      subscription.remove();
+      webDocument?.removeEventListener('visibilitychange', refreshDate);
+    };
   }, []);
 
   useEffect(() => {
@@ -172,6 +203,15 @@ export function FitnessProvider({
     [todayDate, data.logs, data.plans, data.exercises, data.profile]
   );
 
+  const todayPracticed = useMemo(() => getTodayPracticedSummary(todayLog), [todayLog]);
+  const historyEntries = useMemo(
+    () => buildWorkoutHistory(data.logs, todayDate),
+    [data.logs, todayDate]
+  );
+  const archivedHistoryEntries = useMemo(
+    () => buildWorkoutHistory(data.logs, todayDate, { scope: 'archived' }),
+    [data.logs, todayDate]
+  );
   const dailyQuests = useMemo(() => computeDailyQuests(todayLog), [todayLog]);
   const weeklyGoal = useMemo(() => {
     const activePlanTargetDays = activePlan?.days.filter((day) => !day.isRestDay).length || 3;
@@ -183,55 +223,66 @@ export function FitnessProvider({
     [data, todayDate]
   );
 
+  const getTodayForEdit = useCallback(() => {
+    const now = new Date();
+    const date = getTodayDateString(now);
+    if (date !== todayDate) setTodayDate(date);
+
+    const state = dataRef.current;
+    // Reuse the displayed IDs on the first edit of an unsaved plan snapshot.
+    const current = state === data && date === todayDate
+      ? todayLog
+      : resolveDailyWorkoutLog({ ...state, date });
+    return { state, current, nowIso: now.toISOString() };
+  }, [data, todayDate, todayLog]);
+
   const mutateTodayLog = useCallback(
-    (updater: (current: DailyWorkoutLog, state: AppDataState) => DailyWorkoutLog) => {
-      setData((prev) => {
-        // Keep the displayed set IDs on the first edit of an unsaved plan snapshot.
-        const current = prev === data
-          ? todayLog
-          : resolveDailyWorkoutLog({
-              date: todayDate,
-              logs: prev.logs,
-              plans: prev.plans,
-              exercises: prev.exercises,
-              profile: prev.profile,
-            });
-        const updated = updater(current, prev);
-        const nextState: AppDataState = {
-          ...prev,
-          logs: {
-            ...prev.logs,
-            [todayDate]: updated,
-          },
-        };
-        const reconciled = reconcileUnlockedBadges(nextState, new Date().toISOString(), todayDate);
-        return {
-          ...nextState,
-          unlockedBadges: reconciled.unlockedBadges,
-        };
+    (updater: (current: DailyWorkoutLog, state: AppDataState, nowIso: string) => DailyWorkoutLog) => {
+      const { state, current, nowIso } = getTodayForEdit();
+      const updated = updater(current, state, nowIso);
+      if (updated !== current) setData(applyWorkoutLogUpdate(state, updated, nowIso).state);
+    },
+    [getTodayForEdit, setData]
+  );
+
+  const mutateExercise = useCallback(
+    (
+      exerciseLogId: string,
+      updater: (exercise: WorkoutExerciseLog, nowIso: string, checkedIn: boolean) => WorkoutExerciseLog
+    ) => {
+      mutateTodayLog((current, _, nowIso) => {
+        const index = current.exercises.findIndex((exercise) => exercise.id === exerciseLogId);
+        if (index < 0) return current;
+        const exercise = current.exercises[index];
+        const updated = updater(exercise, nowIso, current.status === 'completed');
+        if (updated === exercise) return current;
+        const exercises = [...current.exercises];
+        exercises[index] = updated;
+        return { ...current, exercises };
       });
     },
-    [data, todayDate, todayLog]
+    [mutateTodayLog]
+  );
+
+  const toggleExerciseCompleted = useCallback(
+    (exerciseLogId: string) => {
+      triggerLightImpact();
+      mutateExercise(exerciseLogId, applyToggleExerciseCompleted);
+    },
+    [mutateExercise]
   );
 
   const toggleSetCompleted = useCallback(
     (exerciseLogId: string, setId: string) => {
       triggerLightImpact();
-      mutateTodayLog((current) => ({
-        ...current,
-        exercises: current.exercises.map((ex) =>
-          ex.id !== exerciseLogId
-            ? ex
-            : {
-                ...ex,
-                sets: ex.sets.map((s) =>
-                  s.id !== setId ? s : { ...s, completed: !s.completed }
-                ),
-              }
-        ),
-      }));
+      mutateExercise(exerciseLogId, (exercise, nowIso) => {
+        const sets = exercise.sets.map((set) =>
+          set.id === setId ? { ...set, completed: !set.completed } : set
+        );
+        return withUpdatedSets(exercise, sets, nowIso);
+      });
     },
-    [mutateTodayLog]
+    [mutateExercise]
   );
 
   const updateSetValue = useCallback(
@@ -240,88 +291,56 @@ export function FitnessProvider({
       setId: string,
       patch: { weightKg?: number; reps?: number; durationSec?: number }
     ) => {
-      mutateTodayLog((current) => ({
-        ...current,
-        exercises: current.exercises.map((ex) =>
-          ex.id !== exerciseLogId
-            ? ex
-            : {
-                ...ex,
-                sets: ex.sets.map((s) => (s.id !== setId ? s : { ...s, ...patch })),
-              }
-        ),
+      mutateExercise(exerciseLogId, (exercise) => ({
+        ...exercise,
+        sets: exercise.sets.map((set) => (set.id === setId ? { ...set, ...patch } : set)),
       }));
     },
-    [mutateTodayLog]
+    [mutateExercise]
   );
 
   const addSetToExercise = useCallback(
     (exerciseLogId: string) => {
       triggerLightImpact();
-      mutateTodayLog((current) => ({
-        ...current,
-        exercises: current.exercises.map((ex) => {
-          if (ex.id !== exerciseLogId) return ex;
-          const last = ex.sets[ex.sets.length - 1];
-          const newSet =
-            ex.metricType === 'duration'
-              ? {
-                  id: createId('set'),
-                  durationSec: last?.durationSec ?? 60,
-                  completed: false,
-                }
-              : {
-                  id: createId('set'),
-                  weightKg: last?.weightKg ?? 0,
-                  reps: last?.reps ?? 12,
-                  completed: false,
-                };
-          return { ...ex, sets: [...ex.sets, newSet] };
-        }),
-      }));
+      mutateExercise(exerciseLogId, (exercise, nowIso, checkedIn) => {
+        const last = exercise.sets[exercise.sets.length - 1];
+        const completed = checkedIn && exercise.sets.length > 0 && exercise.sets.every((set) => set.completed);
+        const values = exercise.metricType === 'duration'
+          ? { durationSec: last?.durationSec ?? 60 }
+          : { weightKg: last?.weightKg ?? 0, reps: last?.reps ?? 12 };
+        const newSet = { id: createId('set'), ...values, completed };
+        return withUpdatedSets(exercise, [...exercise.sets, newSet], nowIso);
+      });
     },
-    [mutateTodayLog]
+    [mutateExercise]
   );
 
   const removeSetFromExercise = useCallback(
     (exerciseLogId: string, setId: string) => {
       triggerLightImpact();
-      mutateTodayLog((current) => ({
-        ...current,
-        exercises: current.exercises.map((ex) => {
-          if (ex.id !== exerciseLogId || ex.sets.length <= 1) return ex;
-          return { ...ex, sets: ex.sets.filter((s) => s.id !== setId) };
-        }),
-      }));
+      mutateExercise(exerciseLogId, (exercise, nowIso) => {
+        if (exercise.sets.length <= 1) return exercise;
+        const sets = exercise.sets.filter((set) => set.id !== setId);
+        return withUpdatedSets(exercise, sets, nowIso);
+      });
+    },
+    [mutateExercise]
+  );
+
+  const addExercisesToToday = useCallback(
+    (exerciseIds: string[], options?: AddExercisesOptions) => {
+      if (exerciseIds.length === 0) return;
+      triggerLightImpact();
+      mutateTodayLog((current, state, nowIso) =>
+        applyAddExercisesToToday(current, state, exerciseIds, nowIso, options)
+      );
     },
     [mutateTodayLog]
   );
 
-  const addExercisesToToday = useCallback(
-    (exerciseIds: string[]) => {
-      if (exerciseIds.length === 0) return;
-      triggerLightImpact();
-      mutateTodayLog((current, state) => {
-        const byId = new Map(state.exercises.map((e) => [e.id, e]));
-        const appended = exerciseIds
-          .map((id) => byId.get(id))
-          .filter((e): e is Exercise => Boolean(e))
-          .map((e) => {
-            const memory = getExerciseMemory(state.logs, e.id, current.date);
-            return createExerciseLogFromExercise(e, undefined, memory);
-          });
-
-        const wasRest = current.status === 'rest';
-        return {
-          ...current,
-          status: wasRest ? 'planned' : current.status,
-          title: wasRest || current.exercises.length === 0 ? '今日自选训练' : current.title,
-          exercises: [...current.exercises, ...appended],
-          isCustomOverride: true,
-        };
-      });
-    },
-    [mutateTodayLog]
+  const addPracticedExercisesToToday = useCallback(
+    (exerciseIds: string[]) => addExercisesToToday(exerciseIds, { markAsPracticed: true }),
+    [addExercisesToToday]
   );
 
   const removeExerciseFromToday = useCallback(
@@ -339,197 +358,68 @@ export function FitnessProvider({
   const swapTodayWorkout = useCallback(
     (planDay: PlanDay, sourcePlan?: WorkoutPlan) => {
       triggerMediumImpact();
-      setData((prev) => {
+      mutateTodayLog((current, state) => {
         const swapped = buildDailyLogFromPlanDay({
-          date: todayDate,
+          date: current.date,
           plan: sourcePlan,
           planDay,
-          exercisesLibrary: prev.exercises,
-          logs: prev.logs,
+          exercisesLibrary: state.exercises,
+          logs: state.logs,
           isCustomOverride: true,
         });
-        return {
-          ...prev,
-          logs: {
-            ...prev.logs,
-            [todayDate]: swapped,
-          },
-        };
+        return current.status === 'completed'
+          ? { ...swapped, status: 'completed', checkedInAt: current.checkedInAt }
+          : swapped;
       });
     },
-    [todayDate]
+    [mutateTodayLog]
   );
 
   const setTodayRestDay = useCallback(
     (isRest: boolean) => {
+      const { state, current, nowIso } = getTodayForEdit();
+      if (current.status === 'completed') return;
       triggerMediumImpact();
-      setData((prev) => {
-        if (isRest) {
-          const restLog: DailyWorkoutLog = {
-            date: todayDate,
-            title: '今日休息恢复',
-            status: 'rest',
-            exercises: [],
-            isCustomOverride: true,
-          };
-          return {
-            ...prev,
-            logs: {
-              ...prev.logs,
-              [todayDate]: restLog,
-            },
-          };
-        }
+      const { date } = current;
+      const logs = { ...state.logs };
+      delete logs[date];
 
-        // Switching back from rest day -> remove override if active plan has a workout, or open empty custom workout
-        const nextLogs = { ...prev.logs };
-        delete nextLogs[todayDate];
-        const resolved = resolveDailyWorkoutLog({
-          date: todayDate,
-          logs: nextLogs,
-          plans: prev.plans,
-          exercises: prev.exercises,
-          profile: prev.profile,
-        });
-
-        if (resolved.status === 'rest') {
-          nextLogs[todayDate] = {
-            date: todayDate,
-            title: '今日自选训练',
-            status: 'planned',
-            exercises: [],
-            isCustomOverride: true,
-          };
-        }
-
-        return {
-          ...prev,
-          logs: nextLogs,
+      // Switching back to training restores the plan unless it is also a rest day.
+      if (isRest || resolveDailyWorkoutLog({ ...state, date, logs }).status === 'rest') {
+        logs[date] = {
+          date,
+          title: isRest ? '今日休息恢复' : '今日自选训练',
+          status: isRest ? 'rest' : 'planned',
+          exercises: [],
+          isCustomOverride: true,
+          updatedAt: nowIso,
         };
-      });
+      }
+      setData({ ...state, logs });
     },
-    [todayDate]
+    [getTodayForEdit, setData]
   );
 
   const resetTodayToPlan = useCallback(() => {
+    const { state, current } = getTodayForEdit();
+    if (current.status === 'completed') return;
     triggerLightImpact();
-    setData((prev) => {
-      const nextLogs = { ...prev.logs };
-      delete nextLogs[todayDate];
-      return {
-        ...prev,
-        logs: nextLogs,
-      };
-    });
-  }, [todayDate]);
+    const logs = { ...state.logs };
+    delete logs[current.date];
+    setData({ ...state, logs });
+  }, [getTodayForEdit, setData]);
 
-  const completeTodayCheckIn = useCallback((): CheckInCelebration => {
-    triggerSuccessNotification();
-    const nowIso = new Date().toISOString();
-    let celebrationResult: CheckInCelebration | null = null;
-
-    setData((prev) => {
-      const beforeStats = computeGamificationStats(prev, todayDate);
-      const current = resolveDailyWorkoutLog({
-        date: todayDate,
-        logs: prev.logs,
-        plans: prev.plans,
-        exercises: prev.exercises,
-        profile: prev.profile,
-      });
-
-      const wasAlreadyCompleted = current.status === 'completed';
-      const summaryBefore = summarizeLogProgress(current);
-
-      // Minimalist one-tap check-in: if user hasn't individually ticked sets yet, mark all sets completed!
-      const autoCompleteAllSets =
-        summaryBefore.completedSets === 0 && summaryBefore.totalSets > 0;
-
-      const updatedExercises = autoCompleteAllSets
-        ? current.exercises.map((ex) => ({
-            ...ex,
-            sets: ex.sets.map((s) => ({ ...s, completed: true })),
-          }))
-        : current.exercises;
-
-      const completedLog: DailyWorkoutLog = {
-        ...current,
-        title: current.status === 'rest' ? '临时加练打卡' : current.title,
-        status: 'completed',
-        exercises: updatedExercises,
-        checkedInAt: current.checkedInAt ?? nowIso,
-      };
-
-      const active = prev.plans.find((p) => p.id === prev.profile.activePlanId);
-      const shouldAdvanceCycle =
-        !wasAlreadyCompleted &&
-        active?.mode === 'cycle' &&
-        active.days.length > 0 &&
-        !completedLog.isCustomOverride;
-
-      const nextProfile: UserProfile = shouldAdvanceCycle
-        ? {
-            ...prev.profile,
-            activeCycleDayIndex: (prev.profile.activeCycleDayIndex + 1) % active!.days.length,
-          }
-        : prev.profile;
-
-      const candidateState: AppDataState = {
-        ...prev,
-        profile: nextProfile,
-        logs: {
-          ...prev.logs,
-          [todayDate]: completedLog,
-        },
-      };
-
-      const reconciled = reconcileUnlockedBadges(candidateState, nowIso, todayDate);
-      const afterSummary = summarizeLogProgress(completedLog);
-
-      celebrationResult = {
-        date: todayDate,
-        workoutTitle: completedLog.title,
-        completedSets: afterSummary.completedSets,
-        totalSets: afterSummary.totalSets,
-        xpGained: Math.max(0, reconciled.stats.totalXp - beforeStats.totalXp),
-        newTotalXp: reconciled.stats.totalXp,
-        previousLevel: beforeStats.level,
-        newLevel: reconciled.stats.level,
-        leveledUp: reconciled.stats.level > beforeStats.level,
-        newLevelTitle: reconciled.stats.levelTitle,
-        currentStreak: reconciled.stats.currentStreak,
-        newlyUnlockedBadges: reconciled.newlyUnlocked,
-      };
-
-      return {
-        ...candidateState,
-        unlockedBadges: reconciled.unlockedBadges,
-      };
-    });
-
-    // React invokes updater synchronously or before next paint; compute fallback deterministically if needed
-    if (celebrationResult) {
-      setLastCelebration(celebrationResult);
-      return celebrationResult;
-    }
-
-    const fallback: CheckInCelebration = {
-      date: todayDate,
-      workoutTitle: todayLog.title,
-      completedSets: summarizeLogProgress(todayLog).totalSets,
-      totalSets: summarizeLogProgress(todayLog).totalSets,
-      xpGained: 60,
-      newTotalXp: stats.totalXp + 60,
-      previousLevel: stats.level,
-      newLevel: stats.level,
-      leveledUp: false,
-      newLevelTitle: stats.levelTitle,
-      currentStreak: Math.max(1, stats.currentStreak),
-      newlyUnlockedBadges: [],
-    };
-    setLastCelebration(fallback);
-    return fallback;
-  }, [todayDate, todayLog, stats]);
+  const completeTodayCheckIn = useCallback(
+    (options?: CheckInOptions): CheckInCelebration => {
+      const { state, current, nowIso } = getTodayForEdit();
+      const result = applyTodayCheckIn(state, current, nowIso, options);
+      setData(result.state);
+      setLastCelebration(result.celebration);
+      triggerSuccessNotification();
+      return result.celebration;
+    },
+    [getTodayForEdit, setData]
+  );
 
   const dismissCelebration = useCallback(() => {
     setLastCelebration(null);
@@ -538,12 +428,13 @@ export function FitnessProvider({
   const setActivePlan = useCallback(
     (planId: string | null) => {
       triggerMediumImpact();
+      const date = getTodayDateString();
       setData((prev) => {
         const nextLogs = { ...prev.logs };
-        const existingToday = nextLogs[todayDate];
+        const existingToday = nextLogs[date];
         // Refresh today automatically if user hasn't checked in yet
         if (existingToday && existingToday.status !== 'completed') {
-          delete nextLogs[todayDate];
+          delete nextLogs[date];
         }
         return {
           ...prev,
@@ -556,7 +447,7 @@ export function FitnessProvider({
         };
       });
     },
-    [todayDate]
+    [setData]
   );
 
   const createPlan = useCallback(
@@ -580,7 +471,7 @@ export function FitnessProvider({
       });
       return created;
     },
-    [todayDate]
+    [setData, todayDate]
   );
 
   const updatePlan = useCallback(
@@ -589,17 +480,19 @@ export function FitnessProvider({
       patch: Omit<WorkoutPlan, 'id' | 'isPreset' | 'createdAt' | 'updatedAt'>
     ) => {
       triggerLightImpact();
-      const nowIso = new Date().toISOString();
+      const now = new Date();
+      const date = getTodayDateString(now);
+      const nowIso = now.toISOString();
       setData((prev) => {
         const nextLogs = { ...prev.logs };
-        const existingToday = nextLogs[todayDate];
+        const existingToday = nextLogs[date];
         if (
           prev.profile.activePlanId === planId &&
           existingToday &&
           existingToday.status !== 'completed' &&
           !existingToday.isCustomOverride
         ) {
-          delete nextLogs[todayDate];
+          delete nextLogs[date];
         }
         return {
           ...prev,
@@ -610,7 +503,7 @@ export function FitnessProvider({
         };
       });
     },
-    [todayDate]
+    [setData]
   );
 
   const duplicatePlan = useCallback(
@@ -648,7 +541,7 @@ export function FitnessProvider({
         plans: nextPlans,
       };
     });
-  }, []);
+  }, [setData]);
 
   const createExercise = useCallback(
     (input: Omit<Exercise, 'id' | 'isPreset' | 'createdAt'>): Exercise => {
@@ -670,7 +563,7 @@ export function FitnessProvider({
       });
       return created;
     },
-    [todayDate]
+    [setData, todayDate]
   );
 
   const updateExercise = useCallback(
@@ -686,7 +579,7 @@ export function FitnessProvider({
         ),
       }));
     },
-    []
+    [setData]
   );
 
   const deleteExercise = useCallback((exerciseId: string) => {
@@ -699,7 +592,7 @@ export function FitnessProvider({
         exercises: prev.exercises.filter((e) => e.id !== exerciseId),
       };
     });
-  }, []);
+  }, [setData]);
 
   const updateProfile = useCallback(
     (patch: Partial<Pick<UserProfile, 'nickname' | 'avatarId'>>) => {
@@ -711,10 +604,10 @@ export function FitnessProvider({
         },
       }));
     },
-    []
+    [setData]
   );
 
-  const exportBackupJson = useCallback(() => serializeBackup(data), [data]);
+  const exportBackupJson = useCallback(() => serializeBackup(dataRef.current), []);
 
   const importBackupJson = useCallback(
     (rawJson: string): { ok: true } | { ok: false; error: string } => {
@@ -730,7 +623,7 @@ export function FitnessProvider({
       triggerSuccessNotification();
       return { ok: true };
     },
-    [todayDate]
+    [setData, todayDate]
   );
 
   const value = useMemo<FitnessContextValue>(
@@ -739,16 +632,21 @@ export function FitnessProvider({
       data,
       todayDate,
       todayLog,
+      todayPracticed,
+      historyEntries,
+      archivedHistoryEntries,
       dailyQuests,
       weeklyGoal,
       stats,
       activePlan,
       lastCelebration,
+      toggleExerciseCompleted,
       toggleSetCompleted,
       updateSetValue,
       addSetToExercise,
       removeSetFromExercise,
       addExercisesToToday,
+      addPracticedExercisesToToday,
       removeExerciseFromToday,
       swapTodayWorkout,
       setTodayRestDay,
@@ -772,16 +670,21 @@ export function FitnessProvider({
       data,
       todayDate,
       todayLog,
+      todayPracticed,
+      historyEntries,
+      archivedHistoryEntries,
       dailyQuests,
       weeklyGoal,
       stats,
       activePlan,
       lastCelebration,
+      toggleExerciseCompleted,
       toggleSetCompleted,
       updateSetValue,
       addSetToExercise,
       removeSetFromExercise,
       addExercisesToToday,
+      addPracticedExercisesToToday,
       removeExerciseFromToday,
       swapTodayWorkout,
       setTodayRestDay,

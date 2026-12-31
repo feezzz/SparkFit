@@ -1,15 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { HistoryTimelineView } from '../../src/components/HistoryTimelineView';
 import {
   formatDurationLabel,
   formatFriendlyDate,
   getMonthCalendarGrid,
   parseLocalDate,
 } from '../../src/domain/dateUtils';
-import { summarizeLogProgress } from '../../src/domain/planResolver';
+import { buildWorkoutHistoryEntry } from '../../src/domain/workoutHistory';
 import { useFitness } from '../../src/store/FitnessContext';
 import {
   CATEGORY_MAP,
@@ -22,13 +23,23 @@ import {
 const WEEK_HEADERS = ['一', '二', '三', '四', '五', '六', '日'];
 
 export default function CalendarScreen() {
-  const { data, todayDate, stats } = useFitness();
+  const { data, todayDate, stats, historyEntries, archivedHistoryEntries } = useFitness();
   const router = useRouter();
+  const params = useLocalSearchParams<{ view?: string }>();
   const todayObj = useMemo(() => parseLocalDate(todayDate), [todayDate]);
 
+  const [viewMode, setViewMode] = useState<'history' | 'calendar'>(
+    params.view === 'calendar' ? 'calendar' : 'history'
+  );
   const [viewYear, setViewYear] = useState(todayObj.getFullYear());
   const [viewMonth, setViewMonth] = useState(todayObj.getMonth() + 1);
   const [selectedDate, setSelectedDate] = useState(todayDate);
+
+  useEffect(() => {
+    if (params.view === 'history' || params.view === 'calendar') {
+      setViewMode(params.view);
+    }
+  }, [params.view]);
 
   const grid = useMemo(
     () => getMonthCalendarGrid(viewYear, viewMonth),
@@ -45,9 +56,9 @@ export default function CalendarScreen() {
   );
 
   const selectedLog = data.logs[selectedDate];
-  const selectedSummary = useMemo(
-    () => (selectedLog ? summarizeLogProgress(selectedLog) : null),
-    [selectedLog]
+  const selectedEntry = useMemo(
+    () => (selectedLog ? buildWorkoutHistoryEntry(selectedLog, todayDate) : null),
+    [selectedLog, todayDate]
   );
 
   const goPrevMonth = () => {
@@ -74,14 +85,95 @@ export default function CalendarScreen() {
     setSelectedDate(todayDate);
   };
 
+  const hasSelectedWorkoutRecord = Boolean(
+    selectedEntry &&
+      (selectedEntry.status === 'completed' || selectedEntry.practicedExerciseCount > 0)
+  );
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>日历</Text>
-        <View style={styles.monthPill}>
-          <Ionicons name="flame" size={14} color={COLORS.primaryDark} />
-          <Text style={[styles.monthPillText, TABULAR_NUMS]}>本月 {monthCheckInCount} 天</Text>
+        <Text style={styles.headerTitle}>训练记录</Text>
+        <View
+          style={[
+            styles.monthPill,
+            viewMode === 'history' && styles.monthPillArchive,
+          ]}
+        >
+          <Ionicons
+            name={viewMode === 'history' ? 'archive' : 'flame'}
+            size={14}
+            color={viewMode === 'history' ? COLORS.duoGreenDark : COLORS.primaryDark}
+          />
+          <Text
+            style={[
+              styles.monthPillText,
+              TABULAR_NUMS,
+              viewMode === 'history' && { color: COLORS.duoGreenDark },
+            ]}
+          >
+            {viewMode === 'history'
+              ? `往日归档 ${archivedHistoryEntries.length} 天`
+              : `本月 ${monthCheckInCount} 天`}
+          </Text>
         </View>
+      </View>
+
+      {/* Tactile 2-Way Segmented Switcher: History Timeline vs Flame Calendar */}
+      <View style={styles.segmentWrap}>
+        <Pressable
+          onPress={() => setViewMode('history')}
+          style={[styles.segmentBtn, viewMode === 'history' && styles.segmentBtnActive]}
+          accessibilityRole="tab"
+          accessibilityLabel="训练历史记录"
+          accessibilityState={{ selected: viewMode === 'history' }}
+        >
+          <Ionicons
+            name="time"
+            size={15}
+            color={viewMode === 'history' ? COLORS.white : COLORS.inkSecondary}
+          />
+          <Text
+            style={[styles.segmentText, viewMode === 'history' && styles.segmentTextActive]}
+          >
+            历史记录
+          </Text>
+          <View
+            style={[
+              styles.segmentCount,
+              viewMode === 'history' && styles.segmentCountActive,
+            ]}
+          >
+            <Text
+              style={[
+                styles.segmentCountText,
+                TABULAR_NUMS,
+                viewMode === 'history' && styles.segmentCountTextActive,
+              ]}
+            >
+              {historyEntries.length}
+            </Text>
+          </View>
+        </Pressable>
+
+        <Pressable
+          onPress={() => setViewMode('calendar')}
+          style={[styles.segmentBtn, viewMode === 'calendar' && styles.segmentBtnActive]}
+          accessibilityRole="tab"
+          accessibilityLabel="打卡月历"
+          accessibilityState={{ selected: viewMode === 'calendar' }}
+        >
+          <Ionicons
+            name="calendar"
+            size={15}
+            color={viewMode === 'calendar' ? COLORS.white : COLORS.inkSecondary}
+          />
+          <Text
+            style={[styles.segmentText, viewMode === 'calendar' && styles.segmentTextActive]}
+          >
+            打卡月历
+          </Text>
+        </Pressable>
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -92,7 +184,7 @@ export default function CalendarScreen() {
               <Ionicons name="calendar" size={17} color={COLORS.blueDark} />
             </View>
             <Text style={[styles.statNum, TABULAR_NUMS]}>{stats.totalCheckInDays}</Text>
-            <Text style={styles.statTag}>累计</Text>
+            <Text style={styles.statTag}>累计打卡</Text>
           </View>
 
           <View style={[styles.statCard, { borderBottomColor: COLORS.primary }]}>
@@ -102,7 +194,7 @@ export default function CalendarScreen() {
             <Text style={[styles.statNum, TABULAR_NUMS, { color: COLORS.primaryDark }]}>
               {stats.currentStreak}
             </Text>
-            <Text style={styles.statTag}>连击</Text>
+            <Text style={styles.statTag}>当前连击</Text>
           </View>
 
           <View style={[styles.statCard, { borderBottomColor: COLORS.gold }]}>
@@ -112,239 +204,326 @@ export default function CalendarScreen() {
             <Text style={[styles.statNum, TABULAR_NUMS, { color: COLORS.goldDark }]}>
               {stats.longestStreak}
             </Text>
-            <Text style={styles.statTag}>最长</Text>
+            <Text style={styles.statTag}>最长连击</Text>
           </View>
         </View>
 
-        {/* Calendar Card */}
-        <View style={styles.calendarCard}>
-          <View style={styles.calNavRow}>
-            <Pressable
-              onPress={goPrevMonth}
-              style={({ pressed }) => [styles.navBtn, pressed && { opacity: 0.72 }]}
-              hitSlop={HIT_SLOP_SM}
-              accessibilityRole="button"
-              accessibilityLabel="上个月"
-            >
-              <Ionicons name="chevron-back" size={18} color={COLORS.inkStrong} />
-            </Pressable>
-            <Text style={[styles.calTitle, TABULAR_NUMS]}>
-              {viewYear} 年 {viewMonth} 月
-            </Text>
-            <View style={styles.navRight}>
-              <Pressable
-                onPress={goToday}
-                style={({ pressed }) => [styles.todayBtn, pressed && { opacity: 0.75 }]}
-                hitSlop={HIT_SLOP_SM}
-                accessibilityRole="button"
-                accessibilityLabel="回到今天"
-              >
-                <Text style={styles.todayBtnText}>今</Text>
-              </Pressable>
-              <Pressable
-                onPress={goNextMonth}
-                style={({ pressed }) => [styles.navBtn, pressed && { opacity: 0.72 }]}
-                hitSlop={HIT_SLOP_SM}
-                accessibilityRole="button"
-                accessibilityLabel="下个月"
-              >
-                <Ionicons name="chevron-forward" size={18} color={COLORS.inkStrong} />
-              </Pressable>
-            </View>
-          </View>
-
-          <View style={styles.weekRow}>
-            {WEEK_HEADERS.map((w) => (
-              <Text key={w} style={styles.weekText}>
-                {w}
-              </Text>
-            ))}
-          </View>
-
-          <View style={styles.gridWrap}>
-            {grid.map((cell, idx) => {
-              if (!cell.dateStr || !cell.dayNumber) {
-                return <View key={`b_${idx}`} style={styles.dayCell} />;
-              }
-
-              const log = data.logs[cell.dateStr];
-              const isChecked = log?.status === 'completed';
-              const isRest = log?.status === 'rest';
-              const isToday = cell.dateStr === todayDate;
-              const isSelected = cell.dateStr === selectedDate;
-
-              return (
+        {viewMode === 'history' ? (
+          <HistoryTimelineView
+            logs={data.logs}
+            todayDate={todayDate}
+            onGoToToday={() => router.push('/(tabs)')}
+          />
+        ) : (
+          <>
+            {/* Calendar Card */}
+            <View style={styles.calendarCard}>
+              <View style={styles.calNavRow}>
                 <Pressable
-                  key={cell.dateStr}
-                  onPress={() => setSelectedDate(cell.dateStr!)}
-                  style={styles.dayCell}
+                  onPress={goPrevMonth}
+                  style={({ pressed }) => [styles.navBtn, pressed && { opacity: 0.72 }]}
+                  hitSlop={HIT_SLOP_SM}
                   accessibilityRole="button"
-                  accessibilityLabel={`${cell.dateStr}，${isChecked ? '已打卡' : isRest ? '休息日' : '未打卡'}`}
-                  accessibilityState={{ selected: isSelected }}
+                  accessibilityLabel="上个月"
                 >
-                  <View
-                    style={[
-                      styles.dayTile,
-                      isChecked && styles.dayTileChecked,
-                      isRest && !isChecked && styles.dayTileRest,
-                      isToday && !isChecked && styles.dayTileToday,
-                      isSelected && styles.dayTileSelected,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.dayNum,
-                        TABULAR_NUMS,
-                        isChecked && styles.dayNumChecked,
-                        isToday && !isChecked && styles.dayNumToday,
-                      ]}
-                    >
-                      {cell.dayNumber}
-                    </Text>
-                    {isChecked && <Ionicons name="flame" size={10} color={COLORS.obsidian} />}
-                  </View>
+                  <Ionicons name="chevron-back" size={18} color={COLORS.inkStrong} />
                 </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
-        {/* Selected Day Detail Card (Zero Emojis) */}
-        <View style={styles.detailCard}>
-          <View style={styles.detailTop}>
-            <Text style={styles.detailDate}>{formatFriendlyDate(selectedDate)}</Text>
-            <View
-              style={[
-                styles.statusChip,
-                selectedLog?.status === 'completed'
-                  ? styles.chipDone
-                  : selectedLog?.status === 'rest'
-                    ? styles.chipRest
-                    : styles.chipNone,
-              ]}
-            >
-              <Ionicons
-                name={
-                  selectedLog?.status === 'completed'
-                    ? 'checkmark-circle'
-                    : selectedLog?.status === 'rest'
-                      ? 'moon'
-                      : 'ellipse-outline'
-                }
-                size={13}
-                color={
-                  selectedLog?.status === 'completed'
-                    ? COLORS.duoGreenDark
-                    : COLORS.inkSecondary
-                }
-              />
-              <Text
-                style={[
-                  styles.statusChipText,
-                  selectedLog?.status === 'completed'
-                    ? { color: COLORS.duoGreenDark }
-                    : { color: COLORS.inkSecondary },
-                ]}
-              >
-                {selectedLog?.status === 'completed'
-                  ? '已打卡'
-                  : selectedLog?.status === 'rest'
-                    ? '休息日'
-                    : '未打卡'}
-              </Text>
-            </View>
-          </View>
-
-          {selectedLog && selectedLog.status === 'completed' && selectedSummary ? (
-            <>
-              <Text style={styles.detailTitle}>{selectedLog.title}</Text>
-              <View style={styles.kpiRow}>
-                <View style={styles.kpiPill}>
-                  <Ionicons name="checkmark-done" size={13} color={COLORS.duoGreenDark} />
-                  <Text style={[styles.kpiText, TABULAR_NUMS]}>
-                    {selectedSummary.completedSets}/{selectedSummary.totalSets} 组
-                  </Text>
+                <Text style={[styles.calTitle, TABULAR_NUMS]}>
+                  {viewYear} 年 {viewMonth} 月
+                </Text>
+                <View style={styles.navRight}>
+                  <Pressable
+                    onPress={goToday}
+                    style={({ pressed }) => [styles.todayBtn, pressed && { opacity: 0.75 }]}
+                    hitSlop={HIT_SLOP_SM}
+                    accessibilityRole="button"
+                    accessibilityLabel="回到今天"
+                  >
+                    <Text style={styles.todayBtnText}>今</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={goNextMonth}
+                    style={({ pressed }) => [styles.navBtn, pressed && { opacity: 0.72 }]}
+                    hitSlop={HIT_SLOP_SM}
+                    accessibilityRole="button"
+                    accessibilityLabel="下个月"
+                  >
+                    <Ionicons name="chevron-forward" size={18} color={COLORS.inkStrong} />
+                  </Pressable>
                 </View>
-                {selectedSummary.totalVolumeKg > 0 && (
-                  <View style={styles.kpiPill}>
-                    <Ionicons name="barbell" size={13} color={COLORS.primaryDark} />
-                    <Text style={[styles.kpiText, TABULAR_NUMS]}>
-                      {Math.round(selectedSummary.totalVolumeKg)} KG
-                    </Text>
-                  </View>
-                )}
-                {selectedSummary.totalDurationSec > 0 && (
-                  <View style={styles.kpiPill}>
-                    <Ionicons name="time" size={13} color={COLORS.blueDark} />
-                    <Text style={[styles.kpiText, TABULAR_NUMS]}>
-                      {formatDurationLabel(selectedSummary.totalDurationSec)}
-                    </Text>
-                  </View>
-                )}
               </View>
 
-              <View style={styles.exList}>
-                {selectedLog.exercises.map((ex) => {
-                  const cat = CATEGORY_MAP[ex.category];
+              <View style={styles.weekRow}>
+                {WEEK_HEADERS.map((w) => (
+                  <Text key={w} style={styles.weekText}>
+                    {w}
+                  </Text>
+                ))}
+              </View>
+
+              <View style={styles.gridWrap}>
+                {grid.map((cell, idx) => {
+                  if (!cell.dateStr || !cell.dayNumber) {
+                    return <View key={`b_${idx}`} style={styles.dayCell} />;
+                  }
+
+                  const log = data.logs[cell.dateStr];
+                  const isChecked = log?.status === 'completed';
+                  const hasPracticed =
+                    !isChecked &&
+                    Boolean(log?.exercises.some((ex) => ex.sets.some((s) => s.completed)));
+                  const isRest = log?.status === 'rest';
+                  const isToday = cell.dateStr === todayDate;
+                  const isSelected = cell.dateStr === selectedDate;
+
                   return (
-                    <View key={ex.id} style={styles.exCard}>
-                      <View style={styles.exHead}>
-                        <View style={styles.exNameGroup}>
-                          <Ionicons name={cat.iconName} size={13} color={cat.darkColor} />
-                          <Text style={styles.exName}>{ex.exerciseName}</Text>
-                        </View>
-                        <Text style={[styles.exCount, TABULAR_NUMS]}>
-                          {ex.sets.filter((s) => s.completed).length}/{ex.sets.length}
+                    <Pressable
+                      key={cell.dateStr}
+                      onPress={() => setSelectedDate(cell.dateStr!)}
+                      style={styles.dayCell}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${cell.dateStr}，${
+                        isChecked
+                          ? '已打卡'
+                          : hasPracticed
+                            ? '有训练记录'
+                            : isRest
+                              ? '休息日'
+                              : '未打卡'
+                      }`}
+                      accessibilityState={{ selected: isSelected }}
+                    >
+                      <View
+                        style={[
+                          styles.dayTile,
+                          isChecked && styles.dayTileChecked,
+                          hasPracticed && styles.dayTilePracticed,
+                          isRest && !isChecked && styles.dayTileRest,
+                          isToday && !isChecked && styles.dayTileToday,
+                          isSelected && styles.dayTileSelected,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.dayNum,
+                            TABULAR_NUMS,
+                            isChecked && styles.dayNumChecked,
+                            isToday && !isChecked && styles.dayNumToday,
+                          ]}
+                        >
+                          {cell.dayNumber}
                         </Text>
+                        {isChecked && <Ionicons name="flame" size={10} color={COLORS.obsidian} />}
+                        {hasPracticed && <View style={styles.practicedDot} />}
                       </View>
-                      <View style={styles.setChips}>
-                        {ex.sets.map((s) => (
-                          <View
-                            key={s.id}
-                            style={[styles.setPill, s.completed && styles.setPillDone]}
-                          >
-                            <Text
-                              style={[
-                                styles.setPillText,
-                                TABULAR_NUMS,
-                                s.completed && styles.setPillTextDone,
-                              ]}
-                            >
-                              {ex.metricType === 'duration'
-                                ? formatDurationLabel(s.durationSec ?? 0)
-                                : `${s.weightKg ?? 0}×${s.reps ?? 0}`}
-                            </Text>
-                          </View>
-                        ))}
-                      </View>
-                    </View>
+                    </Pressable>
                   );
                 })}
               </View>
-            </>
-          ) : selectedDate === todayDate && selectedLog?.status !== 'rest' ? (
-            <Pressable
-              onPress={() => router.push('/(tabs)')}
-              style={({ pressed }) => [styles.goBtn, pressed && { opacity: 0.84 }]}
-              accessibilityRole="button"
-              accessibilityLabel="前往今日页面打卡"
-            >
-              <Text style={styles.goBtnText}>去今日打卡</Text>
-              <Ionicons name="arrow-forward" size={16} color={COLORS.obsidian} />
-            </Pressable>
-          ) : (
-            <View style={styles.emptyRow}>
-              <Ionicons
-                name={selectedLog?.status === 'rest' ? 'moon-outline' : 'calendar-clear-outline'}
-                size={16}
-                color={COLORS.inkSecondary}
-              />
-              <Text style={styles.emptyText}>
-                {selectedLog?.status === 'rest' ? '休息充电日' : '当日暂无记录'}
-              </Text>
             </View>
-          )}
-        </View>
+
+            {/* Selected Day Detail Card */}
+            <View style={styles.detailCard}>
+              <View style={styles.detailTop}>
+                <View style={styles.detailDateGroup}>
+                  <Text style={styles.detailDate}>{formatFriendlyDate(selectedDate)}</Text>
+                  {selectedEntry && hasSelectedWorkoutRecord && (
+                    <View
+                      style={[
+                        styles.archiveChip,
+                        selectedEntry.isArchived ? styles.archiveChipSaved : styles.archiveChipToday,
+                      ]}
+                    >
+                      <Ionicons
+                        name={selectedEntry.isArchived ? 'archive-outline' : 'create-outline'}
+                        size={11}
+                        color={
+                          selectedEntry.isArchived ? COLORS.duoGreenDark : COLORS.primaryDark
+                        }
+                      />
+                      <Text
+                        style={[
+                          styles.archiveChipText,
+                          {
+                            color: selectedEntry.isArchived
+                              ? COLORS.duoGreenDark
+                              : COLORS.primaryDark,
+                          },
+                        ]}
+                      >
+                        {selectedEntry.isArchived ? '已归档保存' : '今日可补充'}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+
+                <View
+                  style={[
+                    styles.statusChip,
+                    selectedLog?.status === 'completed'
+                      ? styles.chipDone
+                      : selectedLog?.status === 'rest'
+                        ? styles.chipRest
+                        : styles.chipNone,
+                  ]}
+                >
+                  <Ionicons
+                    name={
+                      selectedLog?.status === 'completed'
+                        ? 'checkmark-circle'
+                        : selectedLog?.status === 'rest'
+                          ? 'moon'
+                          : 'ellipse-outline'
+                    }
+                    size={13}
+                    color={
+                      selectedLog?.status === 'completed'
+                        ? COLORS.duoGreenDark
+                        : COLORS.inkSecondary
+                    }
+                  />
+                  <Text
+                    style={[
+                      styles.statusChipText,
+                      selectedLog?.status === 'completed'
+                        ? { color: COLORS.duoGreenDark }
+                        : { color: COLORS.inkSecondary },
+                    ]}
+                  >
+                    {selectedLog?.status === 'completed'
+                      ? '已打卡'
+                      : selectedLog?.status === 'rest'
+                        ? '休息日'
+                        : hasSelectedWorkoutRecord
+                          ? '有记录'
+                          : '未打卡'}
+                  </Text>
+                </View>
+              </View>
+
+              {selectedEntry && hasSelectedWorkoutRecord ? (
+                <>
+                  <Text style={styles.detailTitle}>{selectedEntry.title}</Text>
+                  <View style={styles.kpiRow}>
+                    <View style={styles.kpiPill}>
+                      <Ionicons name="list" size={13} color={COLORS.purple} />
+                      <Text style={[styles.kpiText, TABULAR_NUMS]}>
+                        {selectedEntry.practicedExerciseCount} 项已练
+                      </Text>
+                    </View>
+                    <View style={styles.kpiPill}>
+                      <Ionicons name="checkmark-done" size={13} color={COLORS.duoGreenDark} />
+                      <Text style={[styles.kpiText, TABULAR_NUMS]}>
+                        {selectedEntry.completedSets} 组
+                      </Text>
+                    </View>
+                    {selectedEntry.totalVolumeKg > 0 && (
+                      <View style={styles.kpiPill}>
+                        <Ionicons name="barbell" size={13} color={COLORS.primaryDark} />
+                        <Text style={[styles.kpiText, TABULAR_NUMS]}>
+                          {Math.round(selectedEntry.totalVolumeKg)} KG
+                        </Text>
+                      </View>
+                    )}
+                    {selectedEntry.totalDurationSec > 0 && (
+                      <View style={styles.kpiPill}>
+                        <Ionicons name="time" size={13} color={COLORS.blueDark} />
+                        <Text style={[styles.kpiText, TABULAR_NUMS]}>
+                          {formatDurationLabel(selectedEntry.totalDurationSec)}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+
+                  {selectedEntry.practicedExercises.length > 0 ? (
+                    <View style={styles.exList}>
+                      {selectedEntry.practicedExercises.map((ex) => {
+                        const cat = CATEGORY_MAP[ex.category];
+                        const doneSets = ex.sets.filter((s) => s.completed);
+                        return (
+                          <View key={ex.exerciseLogId} style={styles.exCard}>
+                            <View style={styles.exHead}>
+                              <View style={styles.exNameGroup}>
+                                <Ionicons name={cat.iconName} size={13} color={cat.darkColor} />
+                                <Text style={styles.exName}>{ex.exerciseName}</Text>
+                              </View>
+                              <Text style={[styles.exCount, TABULAR_NUMS]}>
+                                {ex.completedSets} 组
+                              </Text>
+                            </View>
+                            <View style={styles.setChips}>
+                              {doneSets.map((s) => (
+                                <View key={s.id} style={[styles.setPill, styles.setPillDone]}>
+                                  <Text
+                                    style={[
+                                      styles.setPillText,
+                                      TABULAR_NUMS,
+                                      styles.setPillTextDone,
+                                    ]}
+                                  >
+                                    {ex.metricType === 'duration'
+                                      ? formatDurationLabel(s.durationSec ?? 0)
+                                      : `${s.weightKg ?? 0}×${s.reps ?? 0}`}
+                                  </Text>
+                                </View>
+                              ))}
+                            </View>
+                          </View>
+                        );
+                      })}
+                    </View>
+                  ) : (
+                    <View style={styles.emptyRow}>
+                      <Ionicons
+                        name="checkmark-circle-outline"
+                        size={16}
+                        color={COLORS.inkSecondary}
+                      />
+                      <Text style={styles.emptyText}>
+                        {selectedEntry.isToday
+                          ? '今日已打卡，还没添加具体练过的项目'
+                          : '当日已打卡，未补充具体项目'}
+                      </Text>
+                    </View>
+                  )}
+
+                  {selectedDate === todayDate && (
+                    <Pressable
+                      onPress={() => router.push('/(tabs)')}
+                      style={({ pressed }) => [styles.goBtn, pressed && { opacity: 0.84 }]}
+                      accessibilityRole="button"
+                      accessibilityLabel="前往今日继续添加已练项目"
+                    >
+                      <Text style={styles.goBtnText}>去今日继续添加已练项目</Text>
+                      <Ionicons name="arrow-forward" size={16} color={COLORS.obsidian} />
+                    </Pressable>
+                  )}
+                </>
+              ) : selectedDate === todayDate && selectedLog?.status !== 'rest' ? (
+                <Pressable
+                  onPress={() => router.push('/(tabs)')}
+                  style={({ pressed }) => [styles.goBtn, pressed && { opacity: 0.84 }]}
+                  accessibilityRole="button"
+                  accessibilityLabel="前往今日页面打卡"
+                >
+                  <Text style={styles.goBtnText}>去今日打卡</Text>
+                  <Ionicons name="arrow-forward" size={16} color={COLORS.obsidian} />
+                </Pressable>
+              ) : (
+                <View style={styles.emptyRow}>
+                  <Ionicons
+                    name={selectedLog?.status === 'rest' ? 'moon-outline' : 'calendar-clear-outline'}
+                    size={16}
+                    color={COLORS.inkSecondary}
+                  />
+                  <Text style={styles.emptyText}>
+                    {selectedLog?.status === 'rest' ? '休息充电日' : '当日暂无记录'}
+                  </Text>
+                </View>
+              )}
+            </View>
+          </>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -361,7 +540,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingTop: 12,
-    paddingBottom: 12,
+    paddingBottom: 10,
   },
   headerTitle: {
     fontSize: 24,
@@ -383,6 +562,58 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: COLORS.primaryDark,
+  },
+  monthPillArchive: {
+    backgroundColor: COLORS.duoGreenSoft,
+    borderColor: COLORS.duoGreenBorder,
+  },
+  segmentWrap: {
+    flexDirection: 'row',
+    gap: 8,
+    marginHorizontal: 16,
+    marginBottom: 12,
+    padding: 4,
+    backgroundColor: COLORS.cardSoft,
+    borderRadius: 15,
+    borderWidth: 1.2,
+    borderColor: COLORS.border,
+  },
+  segmentBtn: {
+    flex: 1,
+    minHeight: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderRadius: 11,
+  },
+  segmentBtnActive: {
+    backgroundColor: COLORS.obsidian,
+  },
+  segmentText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.inkSecondary,
+  },
+  segmentTextActive: {
+    color: COLORS.white,
+  },
+  segmentCount: {
+    backgroundColor: COLORS.white,
+    paddingHorizontal: 7,
+    paddingVertical: 1,
+    borderRadius: 999,
+  },
+  segmentCountActive: {
+    backgroundColor: COLORS.primary,
+  },
+  segmentCountText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.inkStrong,
+  },
+  segmentCountTextActive: {
+    color: COLORS.obsidian,
   },
   content: {
     paddingHorizontal: 16,
@@ -496,6 +727,11 @@ const styles = StyleSheet.create({
     borderBottomWidth: 3,
     borderBottomColor: COLORS.primaryDark,
   },
+  dayTilePracticed: {
+    backgroundColor: COLORS.duoGreenSoft,
+    borderWidth: 1.5,
+    borderColor: COLORS.duoGreenBorder,
+  },
   dayTileRest: {
     backgroundColor: COLORS.cardSoft,
   },
@@ -520,6 +756,13 @@ const styles = StyleSheet.create({
   dayNumToday: {
     color: COLORS.blueDark,
   },
+  practicedDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: COLORS.duoGreenDark,
+    marginTop: 1,
+  },
   detailCard: {
     ...DUO_CARD,
     padding: 16,
@@ -528,12 +771,38 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     marginBottom: 10,
+  },
+  detailDateGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    flexWrap: 'wrap',
+    flex: 1,
   },
   detailDate: {
     fontSize: 14,
     fontWeight: '700',
     color: COLORS.inkStrong,
+  },
+  archiveChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  archiveChipSaved: {
+    backgroundColor: COLORS.duoGreenSoft,
+  },
+  archiveChipToday: {
+    backgroundColor: COLORS.primarySoft,
+  },
+  archiveChipText: {
+    fontSize: 10,
+    fontWeight: '700',
   },
   statusChip: {
     flexDirection: 'row',
@@ -645,7 +914,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    marginTop: 6,
+    marginTop: 12,
     minHeight: 46,
     backgroundColor: COLORS.duoGreen,
     borderRadius: 14,

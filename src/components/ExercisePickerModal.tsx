@@ -18,6 +18,7 @@ interface ExercisePickerModalProps {
   visible: boolean;
   exercises: Exercise[];
   title?: string;
+  subtitle?: string;
   confirmLabel?: string;
   onConfirm: (selectedIds: string[]) => void;
   onClose: () => void;
@@ -28,6 +29,7 @@ export function ExercisePickerModal({
   visible,
   exercises,
   title = '选择训练动作',
+  subtitle,
   confirmLabel = '加入训练',
   onConfirm,
   onClose,
@@ -94,6 +96,14 @@ export function ExercisePickerModal({
             <View style={{ width: 52 }} />
           )}
         </View>
+
+        {/* Optional Context Subtitle Banner */}
+        {subtitle ? (
+          <View style={styles.subtitleBanner}>
+            <Ionicons name="checkmark-circle" size={15} color={COLORS.duoGreenDark} />
+            <Text style={styles.subtitleText}>{subtitle}</Text>
+          </View>
+        ) : null}
 
         {/* Search Input */}
         <View style={styles.searchWrap}>
@@ -267,6 +277,26 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: COLORS.primaryDark,
+  },
+  subtitleBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginHorizontal: 16,
+    marginTop: 10,
+    backgroundColor: COLORS.duoGreenSoft,
+    borderWidth: 1,
+    borderColor: COLORS.duoGreenBorder,
+    borderRadius: 12,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+  },
+  subtitleText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.duoGreenDark,
+    lineHeight: 17,
   },
   searchWrap: {
     flexDirection: 'row',

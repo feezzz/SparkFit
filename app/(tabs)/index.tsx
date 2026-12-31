@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -17,6 +18,7 @@ import { ExerciseEditorModal } from '../../src/components/ExerciseEditorModal';
 import { ExercisePickerModal } from '../../src/components/ExercisePickerModal';
 import { SparkyMascot, type SparkyMood } from '../../src/components/SparkyMascot';
 import { SwapWorkoutModal } from '../../src/components/SwapWorkoutModal';
+import { TodayPracticedCard } from '../../src/components/TodayPracticedCard';
 import type { DailyQuestIcon } from '../../src/domain/dailyQuests';
 import { formatFriendlyDate } from '../../src/domain/dateUtils';
 import { summarizeLogProgress } from '../../src/domain/planResolver';
@@ -38,20 +40,24 @@ const QUEST_ICON_MAP: Record<DailyQuestIcon, keyof typeof Ionicons.glyphMap> = {
 };
 
 export default function TodayScreen() {
+  const router = useRouter();
   const {
     hydrated,
     data,
     todayDate,
     todayLog,
+    todayPracticed,
     stats,
     dailyQuests,
     activePlan,
     lastCelebration,
     toggleSetCompleted,
+    toggleExerciseCompleted,
     updateSetValue,
     addSetToExercise,
     removeSetFromExercise,
     addExercisesToToday,
+    addPracticedExercisesToToday,
     removeExerciseFromToday,
     swapTodayWorkout,
     setTodayRestDay,
@@ -62,6 +68,7 @@ export default function TodayScreen() {
   } = useFitness();
 
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerMode, setPickerMode] = useState<'practiced' | 'planned'>('planned');
   const [swapOpen, setSwapOpen] = useState(false);
   const [newExerciseOpen, setNewExerciseOpen] = useState(false);
 
@@ -74,6 +81,20 @@ export default function TodayScreen() {
   const isCompleted = todayLog.status === 'completed';
   const isRest = todayLog.status === 'rest';
   const allSetsDone = progress.totalSets > 0 && progress.completedSets === progress.totalSets;
+
+  const openPracticedPicker = () => {
+    setPickerMode('practiced');
+    setPickerOpen(true);
+  };
+
+  const openAddPicker = () => {
+    setPickerMode(isCompleted ? 'practiced' : 'planned');
+    setPickerOpen(true);
+  };
+
+  const openHistoryTimeline = () => {
+    router.push({ pathname: '/(tabs)/calendar', params: { view: 'history' } });
+  };
 
   const sparkyMood: SparkyMood = isCompleted
     ? 'celebrate'
@@ -197,7 +218,9 @@ export default function TodayScreen() {
                 {isCompleted ? (
                   <View style={styles.heroDonePill}>
                     <Ionicons name="checkmark" size={13} color={COLORS.obsidian} />
-                    <Text style={styles.heroDoneText}>已打卡</Text>
+                    <Text style={[styles.heroDoneText, TABULAR_NUMS]}>
+                      已打卡 · {todayPracticed.practicedExerciseCount}项
+                    </Text>
                   </View>
                 ) : (
                   <Text style={[styles.heroProgNum, TABULAR_NUMS]} numberOfLines={1}>
@@ -235,37 +258,66 @@ export default function TodayScreen() {
           </Pressable>
 
           <Pressable
-            onPress={() => setPickerOpen(true)}
+            onPress={openAddPicker}
             style={({ pressed }) => [
               styles.pillBtn,
               styles.pillPurple,
               pressed && styles.pressedFade,
             ]}
             accessibilityRole="button"
-            accessibilityLabel="添加动作"
+            accessibilityLabel={isCompleted ? '添加今日已练项目' : '添加动作'}
           >
             <Ionicons name="add-circle" size={ICON_SIZE.sm} color={COLORS.white} />
-            <Text style={styles.pillWhiteText}>加动作</Text>
+            <Text style={styles.pillWhiteText}>{isCompleted ? '记已练' : '加动作'}</Text>
           </Pressable>
 
-          <Pressable
-            onPress={() => setTodayRestDay(!isRest)}
-            style={({ pressed }) => [
-              styles.pillBtn,
-              isRest ? styles.pillGreen : styles.pillLight,
-              pressed && styles.pressedFade,
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel={isRest ? '切换为训练日' : '设为今日休息日'}
-          >
-            <Ionicons
-              name={isRest ? 'flash' : 'moon-outline'}
-              size={ICON_SIZE.sm}
-              color={isRest ? COLORS.obsidian : COLORS.inkStrong}
-            />
-            <Text style={styles.pillDarkText}>{isRest ? '去训练' : '休息日'}</Text>
-          </Pressable>
+          {isCompleted ? (
+            <Pressable
+              onPress={openHistoryTimeline}
+              style={({ pressed }) => [
+                styles.pillBtn,
+                styles.pillLight,
+                pressed && styles.pressedFade,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="查看训练历史记录"
+            >
+              <Ionicons name="time-outline" size={ICON_SIZE.sm} color={COLORS.inkStrong} />
+              <Text style={styles.pillDarkText}>查历史</Text>
+            </Pressable>
+          ) : (
+            <Pressable
+              onPress={() => setTodayRestDay(!isRest)}
+              style={({ pressed }) => [
+                styles.pillBtn,
+                isRest ? styles.pillGreen : styles.pillLight,
+                pressed && styles.pressedFade,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={isRest ? '切换为训练日' : '设为今日休息日'}
+            >
+              <Ionicons
+                name={isRest ? 'flash' : 'moon-outline'}
+                size={ICON_SIZE.sm}
+                color={isRest ? COLORS.obsidian : COLORS.inkStrong}
+              />
+              <Text style={styles.pillDarkText}>{isRest ? '去训练' : '休息日'}</Text>
+            </Pressable>
+          )}
         </View>
+
+        {/* Dedicated Today Practiced Projects Board (Check-in First + Auto Archive) */}
+        {(!isRest || isCompleted || todayPracticed.practicedExerciseCount > 0) && (
+          <TodayPracticedCard
+            summary={todayPracticed}
+            isCheckedIn={isCompleted}
+            hasPlannedItems={todayLog.exercises.length > 0}
+            onAddPracticed={openPracticedPicker}
+            onQuickCheckIn={() => completeTodayCheckIn()}
+            onOpenHistory={openHistoryTimeline}
+            onRemoveExercise={removeExerciseFromToday}
+          />
+        )}
 
         {/* Daily Quests 3-Card Strip (Zero Emojis, Crisp Vector Icons) */}
         {!isRest && (
@@ -339,12 +391,14 @@ export default function TodayScreen() {
               <View style={[styles.sectionIconDot, { backgroundColor: COLORS.blueSoft }]}>
                 <Ionicons name="barbell" size={13} color={COLORS.blueDark} />
               </View>
-              <Text style={styles.sectionTitle}>训练清单</Text>
+              <Text style={styles.sectionTitle}>
+                {isCompleted ? '今日训练明细' : '训练清单'}
+              </Text>
             </View>
             <Text style={[styles.volumeSummary, TABULAR_NUMS]}>
               {progress.totalVolumeKg > 0
                 ? `${Math.round(progress.totalVolumeKg)} KG`
-                : `${todayLog.exercises.length} 项`}
+                : `已练 ${todayPracticed.practicedExerciseCount}/${todayLog.exercises.length} 项`}
             </Text>
           </View>
         )}
@@ -364,38 +418,40 @@ export default function TodayScreen() {
                 <Text style={styles.outlineBtnText}>换模板</Text>
               </Pressable>
               <Pressable
-                onPress={() => setPickerOpen(true)}
+                onPress={openPracticedPicker}
                 style={({ pressed }) => [styles.solidBlueBtn, pressed && styles.pressedFade]}
                 accessibilityRole="button"
-                accessibilityLabel="选动作"
+                accessibilityLabel="添加已练项目"
               >
-                <Text style={styles.solidWhiteText}>选动作</Text>
+                <Text style={styles.solidWhiteText}>添加项目</Text>
               </Pressable>
             </View>
           </View>
         ) : todayLog.exercises.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <SparkyMascot mood="ready" size={88} />
-            <Text style={styles.emptyTitle}>选择今日动作</Text>
-            <View style={styles.emptyBtnRow}>
-              <Pressable
-                onPress={() => setSwapOpen(true)}
-                style={({ pressed }) => [styles.outlineBtn, pressed && styles.pressedFade]}
-                accessibilityRole="button"
-                accessibilityLabel="选模板"
-              >
-                <Text style={styles.outlineBtnText}>选模板</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => setPickerOpen(true)}
-                style={({ pressed }) => [styles.solidBlueBtn, pressed && styles.pressedFade]}
-                accessibilityRole="button"
-                accessibilityLabel="挑选动作"
-              >
-                <Text style={styles.solidWhiteText}>挑选动作</Text>
-              </Pressable>
+          isCompleted ? null : (
+            <View style={styles.emptyCard}>
+              <SparkyMascot mood="ready" size={88} />
+              <Text style={styles.emptyTitle}>选择今日动作</Text>
+              <View style={styles.emptyBtnRow}>
+                <Pressable
+                  onPress={() => setSwapOpen(true)}
+                  style={({ pressed }) => [styles.outlineBtn, pressed && styles.pressedFade]}
+                  accessibilityRole="button"
+                  accessibilityLabel="选模板"
+                >
+                  <Text style={styles.outlineBtnText}>选模板</Text>
+                </Pressable>
+                <Pressable
+                  onPress={openAddPicker}
+                  style={({ pressed }) => [styles.solidBlueBtn, pressed && styles.pressedFade]}
+                  accessibilityRole="button"
+                  accessibilityLabel="挑选动作"
+                >
+                  <Text style={styles.solidWhiteText}>挑选动作</Text>
+                </Pressable>
+              </View>
             </View>
-          </View>
+          )
         ) : (
           <View>
             {todayLog.exercises.map((exLog) => (
@@ -405,6 +461,7 @@ export default function TodayScreen() {
                 exerciseMeta={exerciseMetaMap.get(exLog.exerciseId)}
                 memory={getExerciseMemory(data.logs, exLog.exerciseId, todayDate)}
                 onToggleSet={(setId) => toggleSetCompleted(exLog.id, setId)}
+                onToggleExerciseComplete={() => toggleExerciseCompleted(exLog.id)}
                 onUpdateSet={(setId, patch) => updateSetValue(exLog.id, setId, patch)}
                 onAddSet={() => addSetToExercise(exLog.id)}
                 onRemoveSet={(setId) => removeSetFromExercise(exLog.id, setId)}
@@ -413,59 +470,109 @@ export default function TodayScreen() {
             ))}
 
             <Pressable
-              onPress={() => setPickerOpen(true)}
+              onPress={openAddPicker}
               style={({ pressed }) => [styles.addMoreCard, pressed && styles.pressedFade]}
               accessibilityRole="button"
-              accessibilityLabel="继续添加动作"
+              accessibilityLabel={isCompleted ? '继续添加已练项目' : '继续添加动作'}
             >
               <Ionicons name="add-circle-outline" size={18} color={COLORS.blueDark} />
-              <Text style={styles.addMoreText}>添加动作</Text>
+              <Text style={styles.addMoreText}>
+                {isCompleted ? '继续添加已练项目' : '添加动作'}
+              </Text>
             </Pressable>
           </View>
         )}
       </ScrollView>
 
-      {/* Pro Max AAA High-Contrast Floating CTA (#F97316 / #22C55E with #0F172A Ink) */}
-      {!isRest && (
-        <View style={styles.bottomDock} pointerEvents="box-none">
+      {/* Pro Max AAA High-Contrast Floating CTA */}
+      <View style={styles.bottomDock} pointerEvents="box-none">
+        {isCompleted ? (
+          <View style={styles.dockSplitRow}>
+            <Pressable
+              onPress={openPracticedPicker}
+              style={({ pressed }) => [
+                styles.ctaBtn,
+                styles.ctaGreen,
+                { flex: 1 },
+                pressed && styles.pressedFade,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="添加今天做过的项目"
+            >
+              <Ionicons name="add-circle" size={21} color={COLORS.obsidian} />
+              <Text style={styles.ctaText}>添加已练项目</Text>
+              <View style={styles.ctaBadge}>
+                <Text style={[styles.ctaBadgeText, TABULAR_NUMS]}>
+                  {todayPracticed.practicedExerciseCount} 项
+                </Text>
+              </View>
+            </Pressable>
+
+            <Pressable
+              onPress={() => completeTodayCheckIn()}
+              style={({ pressed }) => [
+                styles.ctaReportBtn,
+                pressed && styles.pressedFade,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="查看今日打卡战报"
+            >
+              <Ionicons name="trophy" size={18} color={COLORS.gold} />
+              <Text style={styles.ctaReportText}>战报</Text>
+            </Pressable>
+          </View>
+        ) : (
           <Pressable
-            onPress={completeTodayCheckIn}
+            onPress={() => completeTodayCheckIn()}
             style={({ pressed }) => [
               styles.ctaBtn,
-              isCompleted || allSetsDone ? styles.ctaGreen : styles.ctaOrange,
+              allSetsDone ? styles.ctaGreen : styles.ctaOrange,
               pressed && styles.pressedFade,
             ]}
             accessibilityRole="button"
-            accessibilityLabel={isCompleted ? '查看今日打卡战报' : '完成今日打卡'}
+            accessibilityLabel={
+              todayPracticed.practicedExerciseCount > 0 ? '完成今日打卡' : '今日先打卡'
+            }
           >
-            <Ionicons
-              name={isCompleted ? 'checkmark-circle' : 'flame'}
-              size={22}
-              color={COLORS.obsidian}
-            />
+            <Ionicons name="flame" size={22} color={COLORS.obsidian} />
             <Text style={styles.ctaText}>
-              {isCompleted ? '今日已打卡 · 查看战报' : '完成今日打卡'}
+              {todayPracticed.practicedExerciseCount > 0 ? '完成今日打卡' : '今日先打卡'}
             </Text>
-            {!isCompleted && progress.totalSets > 0 && (
-              <View style={styles.ctaBadge}>
-                <Text style={[styles.ctaBadgeText, TABULAR_NUMS]}>
-                  {progress.completedSets}/{progress.totalSets}
-                </Text>
-              </View>
-            )}
+            <View style={styles.ctaBadge}>
+              <Text style={[styles.ctaBadgeText, TABULAR_NUMS]}>
+                {todayPracticed.practicedExerciseCount > 0
+                  ? `已练 ${todayPracticed.practicedExerciseCount} 项`
+                  : '打卡后可添项'}
+              </Text>
+            </View>
           </Pressable>
-        </View>
-      )}
+        )}
+      </View>
 
       {/* Modals */}
-      <CheckInModal celebration={lastCelebration} onClose={dismissCelebration} />
+      <CheckInModal
+        celebration={lastCelebration}
+        onClose={dismissCelebration}
+        onAddPracticedExercises={openPracticedPicker}
+      />
 
       <ExercisePickerModal
         visible={pickerOpen}
         exercises={data.exercises}
-        title="挑选动作"
-        confirmLabel="加入今日"
-        onConfirm={addExercisesToToday}
+        title={pickerMode === 'practiced' || isCompleted ? '添加今日已练项目' : '挑选动作'}
+        subtitle={
+          pickerMode === 'practiced' || isCompleted
+            ? '勾选今天已经练过的项目，确认后自动标记为已完成并保存到今日记录'
+            : undefined
+        }
+        confirmLabel={pickerMode === 'practiced' || isCompleted ? '记入今日已练' : '加入今日'}
+        onConfirm={(ids) => {
+          if (pickerMode === 'practiced' || isCompleted) {
+            addPracticedExercisesToToday(ids);
+          } else {
+            addExercisesToToday(ids);
+          }
+        }}
         onClose={() => setPickerOpen(false)}
         onCreateNewExercise={() => setNewExerciseOpen(true)}
       />
@@ -491,7 +598,11 @@ export default function TodayScreen() {
         visible={newExerciseOpen}
         onSave={(payload) => {
           const created = createExercise(payload);
-          addExercisesToToday([created.id]);
+          if (pickerMode === 'practiced' || isCompleted) {
+            addPracticedExercisesToToday([created.id]);
+          } else {
+            addExercisesToToday([created.id]);
+          }
         }}
         onClose={() => setNewExerciseOpen(false)}
       />
@@ -934,6 +1045,28 @@ const styles = StyleSheet.create({
   },
   ctaBadgeText: {
     color: COLORS.obsidian,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  dockSplitRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  ctaReportBtn: {
+    minHeight: 52,
+    paddingHorizontal: 15,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    backgroundColor: COLORS.obsidian,
+    borderRadius: 18,
+    borderBottomWidth: 4,
+    borderBottomColor: '#020617',
+    ...ctaElevation,
+  },
+  ctaReportText: {
+    color: COLORS.white,
     fontSize: 14,
     fontWeight: '700',
   },

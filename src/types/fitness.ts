@@ -70,6 +70,8 @@ export interface WorkoutExerciseLog {
   category: ExerciseCategory;
   metricType: ExerciseMetricType;
   sets: WorkoutSetLog[];
+  loggedAt?: string;
+  note?: string;
 }
 
 export type DailyLogStatus = 'planned' | 'completed' | 'rest';
@@ -83,7 +85,59 @@ export interface DailyWorkoutLog {
   status: DailyLogStatus;
   exercises: WorkoutExerciseLog[];
   checkedInAt?: string;
+  updatedAt?: string;
   isCustomOverride: boolean;
+}
+
+export interface PracticedExerciseSummary {
+  exerciseLogId: string;
+  exerciseId: string;
+  exerciseName: string;
+  category: ExerciseCategory;
+  metricType: ExerciseMetricType;
+  completedSets: number;
+  totalSets: number;
+  totalVolumeKg: number;
+  maxWeightKg: number;
+  totalReps: number;
+  totalDurationSec: number;
+  loggedAt?: string;
+  sets: WorkoutSetLog[];
+}
+
+export interface WorkoutHistoryEntry {
+  date: string;
+  title: string;
+  status: DailyLogStatus;
+  checkedInAt?: string;
+  updatedAt?: string;
+  isArchived: boolean;
+  isToday: boolean;
+  practicedExercises: PracticedExerciseSummary[];
+  totalExerciseCount: number;
+  practicedExerciseCount: number;
+  completedSets: number;
+  totalSets: number;
+  totalVolumeKg: number;
+  totalDurationSec: number;
+  categories: ExerciseCategory[];
+}
+
+export interface WorkoutHistoryFilter {
+  scope?: 'all' | 'archived';
+  category?: ExerciseCategory | 'all';
+  query?: string;
+  monthPrefix?: string;
+}
+
+export interface WorkoutHistoryMonthGroup {
+  monthKey: string; // YYYY-MM
+  year: number;
+  month: number;
+  checkInCount: number;
+  totalPracticedExercises: number;
+  totalCompletedSets: number;
+  entries: WorkoutHistoryEntry[];
 }
 
 export interface UserProfile {
@@ -150,6 +204,8 @@ export interface GamificationStats {
 export interface CheckInCelebration {
   date: string;
   workoutTitle: string;
+  practicedExerciseCount: number;
+  practicedExerciseNames: string[];
   completedSets: number;
   totalSets: number;
   xpGained: number;

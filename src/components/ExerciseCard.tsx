@@ -12,6 +12,7 @@ interface ExerciseCardProps {
   exerciseMeta?: Exercise;
   memory?: ExerciseMemorySnapshot | null;
   onToggleSet: (setId: string) => void;
+  onToggleExerciseComplete?: () => void;
   onUpdateSet: (
     setId: string,
     patch: { weightKg?: number; reps?: number; durationSec?: number }
@@ -99,6 +100,7 @@ export const ExerciseCard = React.memo(function ExerciseCard({
   exerciseMeta,
   memory,
   onToggleSet,
+  onToggleExerciseComplete,
   onUpdateSet,
   onAddSet,
   onRemoveSet,
@@ -187,6 +189,30 @@ export const ExerciseCard = React.memo(function ExerciseCard({
           </Pressable>
 
           <View style={styles.headerActions}>
+            {onToggleExerciseComplete && (
+              <Pressable
+                onPress={onToggleExerciseComplete}
+                style={({ pressed }) => [
+                  styles.iconBtn,
+                  allDone && styles.iconBtnDone,
+                  pressed && { opacity: 0.72 },
+                ]}
+                hitSlop={HIT_SLOP_SM}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  allDone
+                    ? `取消${exerciseLog.exerciseName}已完成状态`
+                    : `一键标记${exerciseLog.exerciseName}已练`
+                }
+              >
+                <Ionicons
+                  name="checkmark-done"
+                  size={ICON_SIZE.sm}
+                  color={allDone ? COLORS.white : COLORS.duoGreenDark}
+                />
+              </Pressable>
+            )}
+
             {exerciseMeta?.tips ? (
               <Pressable
                 onPress={() => setShowTips((v) => !v)}
@@ -485,6 +511,9 @@ const styles = StyleSheet.create({
   },
   iconBtnActive: {
     backgroundColor: COLORS.goldSoft,
+  },
+  iconBtnDone: {
+    backgroundColor: COLORS.duoGreenDark,
   },
   tipsBox: {
     flexDirection: 'row',

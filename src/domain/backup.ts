@@ -84,6 +84,7 @@ function validateLog(dateKey: string, item: unknown): item is DailyWorkoutLog {
   if (
     item.date !== dateKey ||
     typeof item.title !== 'string' ||
+    (item.updatedAt !== undefined && typeof item.updatedAt !== 'string') ||
     (item.status !== 'planned' && item.status !== 'completed' && item.status !== 'rest') ||
     !Array.isArray(item.exercises)
   ) {
@@ -95,6 +96,8 @@ function validateLog(dateKey: string, item: unknown): item is DailyWorkoutLog {
       typeof ex.id === 'string' &&
       typeof ex.exerciseId === 'string' &&
       typeof ex.exerciseName === 'string' &&
+      (ex.loggedAt === undefined || typeof ex.loggedAt === 'string') &&
+      (ex.note === undefined || typeof ex.note === 'string') &&
       typeof ex.category === 'string' &&
       VALID_CATEGORIES.has(ex.category as ExerciseCategory) &&
       (ex.metricType === 'strength' || ex.metricType === 'duration') &&
