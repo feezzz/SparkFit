@@ -44,7 +44,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '24'
-          cache: 'npm'
 
       - name: Setup JDK 21 (Gradle 9 / Expo SDK 58)
         uses: actions/setup-java@v4
@@ -64,8 +63,10 @@ jobs:
             yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           fi
 
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
+      - name: Install dependencies (official npm registry)
+        run: |
+          rm -f package-lock.json
+          npm install --registry=https://registry.npmjs.org --no-audit --no-fund
 
       - name: Run quality gate (TypeScript & Vitest)
         run: |
