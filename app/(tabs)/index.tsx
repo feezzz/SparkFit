@@ -158,73 +158,58 @@ export default function TodayScreen() {
                     ]}
                   />
                 </View>
-                <Text style={[styles.unitProgNum, TABULAR_NUMS]}>
+                <Text style={[styles.unitProgNum, TABULAR_NUMS]} numberOfLines={1}>
                   {isCompleted ? '✓ 完成' : `${progress.completedSets}/${progress.totalSets}`}
                 </Text>
               </View>
             )}
           </View>
 
-          <SparkyMascot mood={sparkyMood} size={74} onVibrantBg />
+          <View style={styles.mascotSlot}>
+            <SparkyMascot mood={sparkyMood} size={74} onVibrantBg />
+          </View>
         </View>
 
-        {/* 3 Chunky Icon Action Cards */}
-        <View style={styles.actionCardsRow}>
+        {/* 3 Chunky Duolingo Tactile Colored Pill Action Buttons */}
+        <View style={styles.actionPillsRow}>
           <Pressable
             onPress={() => setSwapOpen(true)}
             style={({ pressed }) => [
-              styles.actionCard,
-              { borderColor: COLORS.blueBorder, borderBottomColor: COLORS.blue },
+              styles.duoPillBtn,
+              styles.duoPillBlue,
               pressed && styles.pressedDown,
             ]}
           >
-            <View style={[styles.actionIconBox, { backgroundColor: COLORS.blueSoft }]}>
-              <Ionicons name="swap-horizontal" size={18} color={COLORS.blueDark} />
-            </View>
-            <Text style={styles.actionLabel}>换一套</Text>
+            <Ionicons name="swap-horizontal" size={16} color={COLORS.white} />
+            <Text style={styles.duoPillWhiteText}>换一套</Text>
           </Pressable>
 
           <Pressable
             onPress={() => setPickerOpen(true)}
             style={({ pressed }) => [
-              styles.actionCard,
-              { borderColor: COLORS.purpleBorder, borderBottomColor: COLORS.purple },
+              styles.duoPillBtn,
+              styles.duoPillPurple,
               pressed && styles.pressedDown,
             ]}
           >
-            <View style={[styles.actionIconBox, { backgroundColor: COLORS.purpleSoft }]}>
-              <Ionicons name="add" size={20} color={COLORS.purpleDark} />
-            </View>
-            <Text style={styles.actionLabel}>加动作</Text>
+            <Ionicons name="add-circle" size={16} color={COLORS.white} />
+            <Text style={styles.duoPillWhiteText}>加动作</Text>
           </Pressable>
 
           <Pressable
             onPress={() => setTodayRestDay(!isRest)}
             style={({ pressed }) => [
-              styles.actionCard,
-              isRest
-                ? {
-                    backgroundColor: COLORS.slateDark,
-                    borderColor: COLORS.slateDark,
-                    borderBottomColor: '#111827',
-                  }
-                : { borderColor: COLORS.border, borderBottomColor: COLORS.borderStrong },
+              styles.duoPillBtn,
+              isRest ? styles.duoPillGreen : styles.duoPillLight,
               pressed && styles.pressedDown,
             ]}
           >
-            <View
-              style={[
-                styles.actionIconBox,
-                { backgroundColor: isRest ? 'rgba(255,255,255,0.16)' : COLORS.bg },
-              ]}
-            >
-              <Ionicons
-                name={isRest ? 'flash' : 'moon'}
-                size={17}
-                color={isRest ? COLORS.gold : COLORS.inkSecondary}
-              />
-            </View>
-            <Text style={[styles.actionLabel, isRest && { color: COLORS.white }]}>
+            <Ionicons
+              name={isRest ? 'flash' : 'moon'}
+              size={15}
+              color={isRest ? COLORS.white : COLORS.slateMid}
+            />
+            <Text style={isRest ? styles.duoPillWhiteText : styles.duoPillDarkText}>
               {isRest ? '去训练' : '休息日'}
             </Text>
           </Pressable>
@@ -468,14 +453,23 @@ const styles = StyleSheet.create({
   unitBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
     borderRadius: 22,
     borderBottomWidth: 5,
-    padding: 15,
+    paddingVertical: 14,
+    paddingHorizontal: 15,
     marginBottom: 12,
   },
   unitLeft: {
     flex: 1,
+    minWidth: 0,
+  },
+  mascotSlot: {
+    width: 74,
+    height: 74,
+    flexShrink: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   unitTagRow: {
     flexDirection: 'row',
@@ -488,7 +482,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 3,
     borderRadius: 999,
-    maxWidth: 180,
+    maxWidth: 168,
   },
   unitPlanText: {
     fontSize: 11,
@@ -507,7 +501,7 @@ const styles = StyleSheet.create({
     color: COLORS.white,
   },
   unitTitle: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '900',
     color: COLORS.white,
     letterSpacing: -0.2,
@@ -520,6 +514,7 @@ const styles = StyleSheet.create({
   },
   unitProgTrack: {
     flex: 1,
+    minWidth: 48,
     height: 10,
     borderRadius: 999,
     backgroundColor: 'rgba(0,0,0,0.18)',
@@ -534,36 +529,55 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '900',
     color: COLORS.white,
+    flexShrink: 0,
   },
-  actionCardsRow: {
+  actionPillsRow: {
     flexDirection: 'row',
     gap: 9,
     marginBottom: 14,
   },
-  actionCard: {
-    ...DUO_CARD,
+  duoPillBtn: {
     flex: 1,
-    borderRadius: 18,
-    paddingVertical: 10,
-    paddingHorizontal: 6,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 5,
+    height: 44,
+    borderRadius: 15,
+    borderBottomWidth: 4,
+  },
+  duoPillBlue: {
+    backgroundColor: COLORS.blue,
+    borderBottomColor: COLORS.blueDark,
+  },
+  duoPillPurple: {
+    backgroundColor: COLORS.purpleDark,
+    borderBottomColor: '#8241C4',
+  },
+  duoPillGreen: {
+    backgroundColor: COLORS.duoGreen,
+    borderBottomColor: COLORS.duoGreenDark,
+  },
+  duoPillLight: {
+    backgroundColor: COLORS.white,
+    borderWidth: 2,
+    borderColor: COLORS.border,
+    borderBottomWidth: 4,
+    borderBottomColor: COLORS.borderStrong,
+  },
+  duoPillWhiteText: {
+    fontSize: 13,
+    fontWeight: '900',
+    color: COLORS.white,
+  },
+  duoPillDarkText: {
+    fontSize: 13,
+    fontWeight: '900',
+    color: COLORS.inkStrong,
   },
   pressedDown: {
     transform: [{ translateY: 2 }],
     borderBottomWidth: 2,
-  },
-  actionIconBox: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actionLabel: {
-    fontSize: 12,
-    fontWeight: '900',
-    color: COLORS.inkStrong,
   },
   questsSection: {
     marginBottom: 14,

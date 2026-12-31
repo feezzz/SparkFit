@@ -71,12 +71,18 @@ export const COLORS = {
 } as const;
 
 export const FONT_FAMILY = Platform.select({
-  web: '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Nunito", -apple-system, BlinkMacSystemFont, sans-serif',
-  default: undefined,
+  web: '"Nunito", "M PLUS Rounded 1c", "Noto Sans SC", "PingFang SC", "HarmonyOS Sans SC", -apple-system, BlinkMacSystemFont, sans-serif',
+  default: 'Nunito_700Bold',
+});
+
+export const FONT_DISPLAY = Platform.select({
+  web: '"Fredoka", "M PLUS Rounded 1c", "Noto Sans SC", "PingFang SC", sans-serif',
+  default: 'Fredoka_700Bold',
 });
 
 export const TABULAR_NUMS: TextStyle = {
   fontVariant: ['tabular-nums'],
+  fontFamily: FONT_DISPLAY,
 };
 
 export interface CategoryMeta {
