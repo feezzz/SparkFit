@@ -201,40 +201,41 @@ export function ExerciseGuideView({
             const isFav = favoriteSet.has(exercise.id);
 
             return (
-              <Pressable
-                key={exercise.id}
-                onPress={() => setActiveGuide(guide)}
-                style={({ pressed }) => [styles.card, pressed && { opacity: 0.86 }]}
-                accessibilityRole="button"
-                accessibilityLabel={`查看 ${exercise.name} 动作指南`}
-              >
+              <View key={exercise.id} style={styles.card}>
                 <View style={styles.cardTop}>
-                  <View style={[styles.catIconBox, { backgroundColor: cat.softBg }]}>
-                    <Ionicons name={cat.iconName} size={20} color={cat.darkColor} />
-                  </View>
-
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <View style={styles.nameRow}>
-                      <Text style={styles.exName} numberOfLines={1}>
-                        {exercise.name}
-                      </Text>
-                      {exercise.equipment && (
-                        <View style={styles.equipPill}>
-                          <Text style={styles.equipText}>{exercise.equipment}</Text>
-                        </View>
-                      )}
+                  <Pressable
+                    onPress={() => setActiveGuide(guide)}
+                    style={({ pressed }) => [styles.cardTopMain, pressed && { opacity: 0.78 }]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`查看 ${exercise.name} 动作指南`}
+                  >
+                    <View style={[styles.catIconBox, { backgroundColor: cat.softBg }]}>
+                      <Ionicons name={cat.iconName} size={20} color={cat.darkColor} />
                     </View>
 
-                    <View style={styles.musclesRow}>
-                      {guide.primaryMuscles.slice(0, 3).map((m) => (
-                        <View key={m} style={styles.muscleChip}>
-                          <Text style={styles.muscleChipText}>
-                            {MUSCLE_GROUP_META[m]?.label ?? m}
-                          </Text>
-                        </View>
-                      ))}
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <View style={styles.nameRow}>
+                        <Text style={styles.exName} numberOfLines={1}>
+                          {exercise.name}
+                        </Text>
+                        {exercise.equipment && (
+                          <View style={styles.equipPill}>
+                            <Text style={styles.equipText}>{exercise.equipment}</Text>
+                          </View>
+                        )}
+                      </View>
+
+                      <View style={styles.musclesRow}>
+                        {guide.primaryMuscles.slice(0, 3).map((m) => (
+                          <View key={m} style={styles.muscleChip}>
+                            <Text style={styles.muscleChipText}>
+                              {MUSCLE_GROUP_META[m]?.label ?? m}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
                     </View>
-                  </View>
+                  </Pressable>
 
                   <Pressable
                     onPress={() => onToggleFavorite(exercise.id)}
@@ -251,21 +252,28 @@ export function ExerciseGuideView({
                   </Pressable>
                 </View>
 
-                <Text style={styles.cuePreview} numberOfLines={2}>
-                  {guide.setupCue}
-                </Text>
+                <Pressable
+                  onPress={() => setActiveGuide(guide)}
+                  style={({ pressed }) => [styles.cardBodyPress, pressed && { opacity: 0.78 }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`打开 ${exercise.name} 动态示范与要领`}
+                >
+                  <Text style={styles.cuePreview} numberOfLines={2}>
+                    {guide.setupCue}
+                  </Text>
 
-                <View style={styles.cardFooter}>
-                  <View style={styles.demoTag}>
-                    <Ionicons name="play-circle-outline" size={13} color={COLORS.primaryDark} />
-                    <Text style={styles.demoTagText}>动态示范 · 肌肉高亮</Text>
+                  <View style={styles.cardFooter}>
+                    <View style={styles.demoTag}>
+                      <Ionicons name="play-circle-outline" size={13} color={COLORS.primaryDark} />
+                      <Text style={styles.demoTagText}>动态示范 · 肌肉高亮</Text>
+                    </View>
+                    <View style={styles.openHint}>
+                      <Text style={styles.openHintText}>查看要领</Text>
+                      <Ionicons name="chevron-forward" size={13} color={COLORS.blueDark} />
+                    </View>
                   </View>
-                  <View style={styles.openHint}>
-                    <Text style={styles.openHintText}>查看要领</Text>
-                    <Ionicons name="chevron-forward" size={13} color={COLORS.blueDark} />
-                  </View>
-                </View>
-              </Pressable>
+                </Pressable>
+              </View>
             );
           })}
         </View>
@@ -424,6 +432,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+  },
+  cardTopMain: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minWidth: 0,
+  },
+  cardBodyPress: {
+    gap: 9,
   },
   catIconBox: {
     width: 42,

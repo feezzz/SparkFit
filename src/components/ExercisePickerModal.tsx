@@ -302,28 +302,35 @@ export function ExercisePickerModal({
                     }`;
 
               return (
-                <Pressable
+                <View
                   key={ex.id}
-                  onPress={() => toggleSelect(ex.id)}
                   style={[styles.itemRow, isSelected && styles.itemRowSelected]}
                 >
-                  <View style={[styles.catBadge, { backgroundColor: cat.softBg }]}>
-                    <Ionicons name={cat.iconName} size={18} color={cat.darkColor} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <View style={styles.itemTitleRow}>
-                      <Text style={styles.itemName}>{ex.name}</Text>
-                      {!ex.isPreset && (
-                        <View style={styles.customTag}>
-                          <Text style={styles.customTagText}>自定义</Text>
-                        </View>
-                      )}
+                  <Pressable
+                    onPress={() => toggleSelect(ex.id)}
+                    style={({ pressed }) => [styles.itemMainPress, pressed && { opacity: 0.78 }]}
+                    accessibilityRole="checkbox"
+                    accessibilityLabel={ex.name}
+                    accessibilityState={{ checked: isSelected }}
+                  >
+                    <View style={[styles.catBadge, { backgroundColor: cat.softBg }]}>
+                      <Ionicons name={cat.iconName} size={18} color={cat.darkColor} />
                     </View>
-                    <Text style={styles.itemSub}>
-                      {cat.label}
-                      {ex.equipment ? ` · ${ex.equipment}` : ''} · {metaSummary}
-                    </Text>
-                  </View>
+                    <View style={{ flex: 1 }}>
+                      <View style={styles.itemTitleRow}>
+                        <Text style={styles.itemName}>{ex.name}</Text>
+                        {!ex.isPreset && (
+                          <View style={styles.customTag}>
+                            <Text style={styles.customTagText}>自定义</Text>
+                          </View>
+                        )}
+                      </View>
+                      <Text style={styles.itemSub}>
+                        {cat.label}
+                        {ex.equipment ? ` · ${ex.equipment}` : ''} · {metaSummary}
+                      </Text>
+                    </View>
+                  </Pressable>
 
                   {onToggleFavorite && (
                     <Pressable
@@ -341,10 +348,17 @@ export function ExercisePickerModal({
                     </Pressable>
                   )}
 
-                  <View style={[styles.radio, isSelected && styles.radioSelected]}>
+                  <Pressable
+                    onPress={() => toggleSelect(ex.id)}
+                    hitSlop={HIT_SLOP_SM}
+                    style={[styles.radio, isSelected && styles.radioSelected]}
+                    accessibilityRole="checkbox"
+                    accessibilityLabel={`选择${ex.name}`}
+                    accessibilityState={{ checked: isSelected }}
+                  >
                     {isSelected && <Ionicons name="checkmark" size={16} color={COLORS.white} />}
-                  </View>
-                </Pressable>
+                  </Pressable>
+                </View>
               );
             })
           )}
@@ -566,12 +580,19 @@ const styles = StyleSheet.create({
   itemRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
     backgroundColor: COLORS.white,
     borderRadius: 16,
     padding: 12,
     borderWidth: 1.5,
     borderColor: COLORS.border,
+  },
+  itemMainPress: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minWidth: 0,
   },
   itemRowSelected: {
     borderColor: COLORS.primary,
