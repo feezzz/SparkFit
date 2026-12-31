@@ -3,7 +3,12 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ConfirmDialogModal } from '../../src/components/ConfirmDialogModal';
 import { HistoryTimelineView } from '../../src/components/HistoryTimelineView';
+import { PhotoLightboxModal } from '../../src/components/PhotoLightboxModal';
+import { PhotoWatermarkView } from '../../src/components/PhotoWatermarkView';
+import { UndoToast } from '../../src/components/UndoToast';
+import type { PhotoGalleryItem } from '../../src/types/fitness';
 import {
   formatDurationLabel,
   formatFriendlyDate,
@@ -23,7 +28,22 @@ import {
 const WEEK_HEADERS = ['一', '二', '三', '四', '五', '六', '日'];
 
 export default function CalendarScreen() {
-  const { data, todayDate, stats, historyEntries, archivedHistoryEntries } = useFitness();
+  const {
+    data,
+    todayDate,
+    stats,
+    historyEntries,
+    archivedHistoryEntries,
+    photoUriMap,
+    photoGallery,
+    undoSnapshot,
+    deleteHistoryLog,
+    removeExerciseFromHistoryLog,
+    removePhotoFromDate,
+    togglePhotoWatermark,
+    restoreLastUndo,
+    dismissUndo,
+  } = useFitness();
   const router = useRouter();
   const params = useLocalSearchParams<{ view?: string }>();
   const todayObj = useMemo(() => parseLocalDate(todayDate), [todayDate]);
@@ -34,6 +54,13 @@ export default function CalendarScreen() {
   const [viewYear, setViewYear] = useState(todayObj.getFullYear());
   const [viewMonth, setViewMonth] = useState(todayObj.getMonth() + 1);
   const [selectedDate, setSelectedDate] = useState(todayDate);
+  const [confirmDeleteDate, setConfirmDeleteDate] = useState<string | null>(null);
+  const [activePhoto, setActivePhoto] = useState<PhotoGalleryItem | null>(null);
+
+  const selectedDayPhotos = useMemo(
+    () => photoGallery.filter((item) => item.date === selectedDate),
+    [photoGallery, selectedDate]
+  );
 
   useEffect(() => {
     if (params.view === 'history' || params.view === 'calendar') {
@@ -212,7 +239,12 @@ export default function CalendarScreen() {
           <HistoryTimelineView
             logs={data.logs}
             todayDate={todayDate}
+            photoUriMap={photoUriMap}
+            photoGallery={photoGallery}
+            onPressPhoto={setActivePhoto}
             onGoToToday={() => router.push('/(tabs)')}
+            onDeleteDay={deleteHistoryLog}
+            onDeleteDayExercise={removeExerciseFromHistoryLog}
           />
         ) : (
           <>
@@ -487,15 +519,72 @@ export default function CalendarScreen() {
                     </View>
                   )}
 
-                  {selectedDate === todayDate && (
+                  {selectedDayPhotos.length > 0 && (
+                    <View style={styles.selectedPhotosBlock}>
+                      <View style={styles.selectedPhotosHead}>
+                        <Ionicons name="camera" size={13} color={COLORS.blueDark} />
+                        <Text style={styles.selectedPhotosTitle}>
+                          当日打卡照（{selectedDayPhotos.length}）
+                        </Text>
+                      </View>
+                      <View style={styles.selectedPhotosRow}>
+                        {selectedDayPhotos.map((item) => (
+                          <Pressable
+                            key={item.photo.id}
+                            onPress={() => setActivePhoto(item)}
+                            style={({ pressed }) => [
+                              styles.selectedPhotoThumb,
+                              pressed && { opacity: 0.84 },
+                            ]}
+                            accessibilityRole="button"
+                            accessibilityLabel={`查看 ${item.date} 打卡照`}
+                          >
+                            <PhotoWatermarkView
+                              uri={photoUriMap[item.photo.id]}
+                              date={item.date}
+                              workoutTitle={item.workoutTitle}
+                              practicedCount={item.practicedCount}
+                              completedSets={item.completedSets}
+                              streak={item.streakAtDate}
+                              showWatermark={item.photo.showWatermark}
+                              aspectRatio={1}
+                              compact
+                            />
+                          </Pressable>
+                        ))}
+                      </View>
+                    </View>
+                  )}
+
+                  {selectedDate === todayDate ? (
+                    <View style={styles.detailFooterRow}>
+                      <Pressable
+                        onPress={() => router.push('/(tabs)')}
+                        style={({ pressed }) => [styles.goBtn, { flex: 1, marginTop: 0 }, pressed && { opacity: 0.84 }]}
+                        accessibilityRole="button"
+                        accessibilityLabel="前往今日继续添加已练项目"
+                      >
+                        <Text style={styles.goBtnText}>去今日继续添加已练项目</Text>
+                        <Ionicons name="arrow-forward" size={16} color={COLORS.obsidian} />
+                      </Pressable>
+                      <Pressable
+                        onPress={() => setConfirmDeleteDate(selectedDate)}
+                        style={({ pressed }) => [styles.delRecordBtn, pressed && { opacity: 0.78 }]}
+                        accessibilityRole="button"
+                        accessibilityLabel="删除今日打卡记录"
+                      >
+                        <Ionicons name="trash-outline" size={18} color={COLORS.danger} />
+                      </Pressable>
+                    </View>
+                  ) : (
                     <Pressable
-                      onPress={() => router.push('/(tabs)')}
-                      style={({ pressed }) => [styles.goBtn, pressed && { opacity: 0.84 }]}
+                      onPress={() => setConfirmDeleteDate(selectedDate)}
+                      style={({ pressed }) => [styles.delDayFullBtn, pressed && { opacity: 0.78 }]}
                       accessibilityRole="button"
-                      accessibilityLabel="前往今日继续添加已练项目"
+                      accessibilityLabel={`删除 ${selectedDate} 的训练记录`}
                     >
-                      <Text style={styles.goBtnText}>去今日继续添加已练项目</Text>
-                      <Ionicons name="arrow-forward" size={16} color={COLORS.obsidian} />
+                      <Ionicons name="trash-outline" size={15} color={COLORS.danger} />
+                      <Text style={styles.delDayFullText}>删除当日打卡记录</Text>
                     </Pressable>
                   )}
                 </>
@@ -525,6 +614,53 @@ export default function CalendarScreen() {
           </>
         )}
       </ScrollView>
+
+      <ConfirmDialogModal
+        visible={Boolean(confirmDeleteDate)}
+        icon="trash"
+        iconTone="danger"
+        title="删除当日打卡记录？"
+        message={
+          confirmDeleteDate
+            ? `确定删除 ${formatFriendlyDate(confirmDeleteDate)} 的全部打卡与项目记录吗？删除后将重算连击与经验，5 秒内可撤销恢复。`
+            : ''
+        }
+        actions={[
+          {
+            label: '确认删除',
+            tone: 'danger',
+            icon: 'trash',
+            onPress: () => {
+              if (confirmDeleteDate) deleteHistoryLog(confirmDeleteDate);
+              setConfirmDeleteDate(null);
+            },
+          },
+        ]}
+        onClose={() => setConfirmDeleteDate(null)}
+      />
+
+      <PhotoLightboxModal
+        visible={Boolean(activePhoto)}
+        item={
+          activePhoto
+            ? photoGallery.find((i) => i.photo.id === activePhoto.photo.id) ?? activePhoto
+            : null
+        }
+        uri={activePhoto ? photoUriMap[activePhoto.photo.id] : undefined}
+        onToggleWatermark={togglePhotoWatermark}
+        onDeletePhoto={(date, photoId) => {
+          removePhotoFromDate(date, photoId);
+          setActivePhoto(null);
+        }}
+        onClose={() => setActivePhoto(null)}
+      />
+
+      <UndoToast
+        snapshot={undoSnapshot}
+        onUndo={restoreLastUndo}
+        onDismiss={dismissUndo}
+        bottomOffset={16}
+      />
     </SafeAreaView>
   );
 }
@@ -936,5 +1072,62 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     color: COLORS.inkSecondary,
+  },
+  detailFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 12,
+  },
+  delRecordBtn: {
+    width: 46,
+    height: 46,
+    borderRadius: 14,
+    backgroundColor: COLORS.dangerSoft,
+    borderWidth: 1.2,
+    borderColor: '#FECACA',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  delDayFullBtn: {
+    marginTop: 12,
+    minHeight: 42,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    backgroundColor: COLORS.dangerSoft,
+    borderRadius: 13,
+    borderWidth: 1.2,
+    borderColor: '#FECACA',
+  },
+  delDayFullText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.danger,
+  },
+  selectedPhotosBlock: {
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.cardSoft,
+    gap: 7,
+  },
+  selectedPhotosHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  selectedPhotosTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.inkSecondary,
+  },
+  selectedPhotosRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  selectedPhotoThumb: {
+    width: 78,
   },
 });

@@ -10,6 +10,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ExerciseEditorModal } from '../../src/components/ExerciseEditorModal';
+import { ExerciseGuideView } from '../../src/components/ExerciseGuideView';
 import { PlanEditorModal } from '../../src/components/PlanEditorModal';
 import { useFitness } from '../../src/store/FitnessContext';
 import {
@@ -27,16 +29,22 @@ export default function PlansScreen() {
   const {
     data,
     activePlan,
+    favoriteExerciseIds,
     setActivePlan,
     createPlan,
     updatePlan,
     duplicatePlan,
     deletePlan,
+    createExercise,
+    toggleFavoriteExercise,
+    addPracticedExercisesToToday,
   } = useFitness();
 
+  const [sectionMode, setSectionMode] = useState<'plans' | 'guides'>('plans');
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingPlan, setEditingPlan] = useState<WorkoutPlan | null>(null);
   const [expandedPlanId, setExpandedPlanId] = useState<string | null>(null);
+  const [newExerciseOpen, setNewExerciseOpen] = useState(false);
 
   const exerciseNameMap = new Map(data.exercises.map((e) => [e.id, e.name]));
 
@@ -72,19 +80,77 @@ export default function PlansScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>计划</Text>
+        <Text style={styles.headerTitle}>{sectionMode === 'plans' ? '训练计划' : '动作百科'}</Text>
         <Pressable
-          onPress={handleOpenCreate}
+          onPress={sectionMode === 'plans' ? handleOpenCreate : () => setNewExerciseOpen(true)}
           style={({ pressed }) => [styles.createBtn, pressed && { opacity: 0.84 }]}
           accessibilityRole="button"
-          accessibilityLabel="新建健身计划"
+          accessibilityLabel={sectionMode === 'plans' ? '新建健身计划' : '新增自定义动作'}
         >
           <Ionicons name="add" size={18} color={COLORS.white} />
-          <Text style={styles.createBtnText}>新建</Text>
+          <Text style={styles.createBtnText}>{sectionMode === 'plans' ? '新建计划' : '新动作'}</Text>
+        </Pressable>
+      </View>
+
+      {/* 2-Way Segmented Switcher: Plans vs Exercise Encyclopedia */}
+      <View style={styles.segmentWrap}>
+        <Pressable
+          onPress={() => setSectionMode('plans')}
+          style={[styles.segmentBtn, sectionMode === 'plans' && styles.segmentBtnActive]}
+          accessibilityRole="tab"
+          accessibilityLabel="训练课表"
+          accessibilityState={{ selected: sectionMode === 'plans' }}
+        >
+          <Ionicons
+            name="layers"
+            size={15}
+            color={sectionMode === 'plans' ? COLORS.white : COLORS.inkSecondary}
+          />
+          <Text style={[styles.segmentText, sectionMode === 'plans' && styles.segmentTextActive]}>
+            训练课表
+          </Text>
+        </Pressable>
+
+        <Pressable
+          onPress={() => setSectionMode('guides')}
+          style={[styles.segmentBtn, sectionMode === 'guides' && styles.segmentBtnActive]}
+          accessibilityRole="tab"
+          accessibilityLabel="动作百科与动态示范"
+          accessibilityState={{ selected: sectionMode === 'guides' }}
+        >
+          <Ionicons
+            name="book"
+            size={15}
+            color={sectionMode === 'guides' ? COLORS.white : COLORS.inkSecondary}
+          />
+          <Text style={[styles.segmentText, sectionMode === 'guides' && styles.segmentTextActive]}>
+            动作百科
+          </Text>
+          <View style={[styles.segBadge, sectionMode === 'guides' && styles.segBadgeActive]}>
+            <Text
+              style={[
+                styles.segBadgeText,
+                TABULAR_NUMS,
+                sectionMode === 'guides' && styles.segBadgeTextActive,
+              ]}
+            >
+              {data.exercises.length}
+            </Text>
+          </View>
         </Pressable>
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {sectionMode === 'guides' ? (
+          <ExerciseGuideView
+            exercises={data.exercises}
+            favoriteIds={favoriteExerciseIds}
+            onToggleFavorite={toggleFavoriteExercise}
+            onAddPracticed={(exerciseId) => addPracticedExercisesToToday([exerciseId])}
+            onCreateExercise={() => setNewExerciseOpen(true)}
+          />
+        ) : (
+          <>
         {/* High-Contrast Obsidian Active Plan Stage */}
         <View style={[styles.activeCard, HERO_BLOCK_SHADOW]}>
           <View style={styles.activeTopRow}>
@@ -346,6 +412,8 @@ export default function PlansScreen() {
             </View>
           );
         })}
+          </>
+        )}
       </ScrollView>
 
       <PlanEditorModal
@@ -361,6 +429,14 @@ export default function PlansScreen() {
           }
         }}
         onClose={() => setEditorOpen(false)}
+      />
+
+      <ExerciseEditorModal
+        visible={newExerciseOpen}
+        onSave={(payload) => {
+          createExercise(payload);
+        }}
+        onClose={() => setNewExerciseOpen(false)}
       />
     </SafeAreaView>
   );
@@ -399,6 +475,54 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontSize: 13,
     fontWeight: '700',
+  },
+  segmentWrap: {
+    flexDirection: 'row',
+    gap: 8,
+    marginHorizontal: 16,
+    marginBottom: 12,
+    padding: 4,
+    backgroundColor: COLORS.cardSoft,
+    borderRadius: 15,
+    borderWidth: 1.2,
+    borderColor: COLORS.border,
+  },
+  segmentBtn: {
+    flex: 1,
+    minHeight: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderRadius: 11,
+  },
+  segmentBtnActive: {
+    backgroundColor: COLORS.obsidian,
+  },
+  segmentText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.inkSecondary,
+  },
+  segmentTextActive: {
+    color: COLORS.white,
+  },
+  segBadge: {
+    backgroundColor: COLORS.white,
+    paddingHorizontal: 7,
+    paddingVertical: 1,
+    borderRadius: 999,
+  },
+  segBadgeActive: {
+    backgroundColor: COLORS.primary,
+  },
+  segBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.inkStrong,
+  },
+  segBadgeTextActive: {
+    color: COLORS.obsidian,
   },
   content: {
     paddingHorizontal: 16,

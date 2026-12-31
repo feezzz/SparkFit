@@ -13,17 +13,24 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CheckInModal } from '../../src/components/CheckInModal';
+import { ConfirmDialogModal } from '../../src/components/ConfirmDialogModal';
 import { ExerciseCard } from '../../src/components/ExerciseCard';
+import { ExerciseDetailModal } from '../../src/components/ExerciseDetailModal';
 import { ExerciseEditorModal } from '../../src/components/ExerciseEditorModal';
 import { ExercisePickerModal } from '../../src/components/ExercisePickerModal';
+import { PhotoLightboxModal } from '../../src/components/PhotoLightboxModal';
 import { SparkyMascot, type SparkyMood } from '../../src/components/SparkyMascot';
 import { SwapWorkoutModal } from '../../src/components/SwapWorkoutModal';
 import { TodayPracticedCard } from '../../src/components/TodayPracticedCard';
+import { UndoToast } from '../../src/components/UndoToast';
 import type { DailyQuestIcon } from '../../src/domain/dailyQuests';
 import { formatFriendlyDate } from '../../src/domain/dateUtils';
+import { getExerciseGuide } from '../../src/domain/exerciseGuides';
 import { summarizeLogProgress } from '../../src/domain/planResolver';
 import { getExerciseMemory } from '../../src/domain/workoutMemory';
 import { useFitness } from '../../src/store/FitnessContext';
+import type { PhotoGalleryItem, ResolvedExerciseGuide } from '../../src/types/fitness';
+import { pickCheckInPhoto } from '../../src/utils/photoPicker';
 import {
   COLORS,
   DUO_CARD,
@@ -47,12 +54,18 @@ export default function TodayScreen() {
     todayDate,
     todayLog,
     todayPracticed,
+    favoriteExerciseIds,
+    recentExercises,
+    photoUriMap,
+    photoGallery,
+    undoSnapshot,
     stats,
     dailyQuests,
     activePlan,
     lastCelebration,
     toggleSetCompleted,
     toggleExerciseCompleted,
+    toggleFavoriteExercise,
     updateSetValue,
     addSetToExercise,
     removeSetFromExercise,
@@ -63,6 +76,12 @@ export default function TodayScreen() {
     setTodayRestDay,
     resetTodayToPlan,
     completeTodayCheckIn,
+    undoTodayCheckIn,
+    addPhotoToToday,
+    removePhotoFromDate,
+    togglePhotoWatermark,
+    restoreLastUndo,
+    dismissUndo,
     dismissCelebration,
     createExercise,
   } = useFitness();
@@ -71,6 +90,29 @@ export default function TodayScreen() {
   const [pickerMode, setPickerMode] = useState<'practiced' | 'planned'>('planned');
   const [swapOpen, setSwapOpen] = useState(false);
   const [newExerciseOpen, setNewExerciseOpen] = useState(false);
+  const [undoDialogOpen, setUndoDialogOpen] = useState(false);
+  const [guideModal, setGuideModal] = useState<ResolvedExerciseGuide | null>(null);
+  const [activePhoto, setActivePhoto] = useState<PhotoGalleryItem | null>(null);
+  const [photoErrorMsg, setPhotoErrorMsg] = useState<string | null>(null);
+
+  const handleCapturePhoto = async (source: 'camera' | 'library') => {
+    const picked = await pickCheckInPhoto(source);
+    if (!picked.ok) {
+      if (!picked.cancelled && picked.error) {
+        setPhotoErrorMsg(picked.error);
+      }
+      return;
+    }
+    const saved = await addPhotoToToday({
+      uri: picked.uri,
+      width: picked.width,
+      height: picked.height,
+      showWatermark: true,
+    });
+    if (!saved.ok) {
+      setPhotoErrorMsg(saved.error);
+    }
+  };
 
   const exerciseMetaMap = useMemo(
     () => new Map(data.exercises.map((e) => [e.id, e])),
@@ -312,8 +354,26 @@ export default function TodayScreen() {
             summary={todayPracticed}
             isCheckedIn={isCompleted}
             hasPlannedItems={todayLog.exercises.length > 0}
+            photos={todayLog.photos}
+            photoUriMap={photoUriMap}
+            streak={stats.currentStreak}
+            onCapturePhoto={handleCapturePhoto}
+            onPressPhoto={(photo) => {
+              const found = photoGallery.find((item) => item.photo.id === photo.id);
+              setActivePhoto(
+                found ?? {
+                  photo,
+                  date: todayDate,
+                  workoutTitle: todayLog.title,
+                  practicedCount: todayPracticed.practicedExerciseCount,
+                  completedSets: todayPracticed.completedSets,
+                  streakAtDate: stats.currentStreak,
+                }
+              );
+            }}
             onAddPracticed={openPracticedPicker}
             onQuickCheckIn={() => completeTodayCheckIn()}
+            onRequestUndoCheckIn={() => setUndoDialogOpen(true)}
             onOpenHistory={openHistoryTimeline}
             onRemoveExercise={removeExerciseFromToday}
           />
@@ -454,20 +514,28 @@ export default function TodayScreen() {
           )
         ) : (
           <View>
-            {todayLog.exercises.map((exLog) => (
+            {todayLog.exercises.map((exLog) => {
+              const exMeta = exerciseMetaMap.get(exLog.exerciseId);
+              return (
               <ExerciseCard
                 key={exLog.id}
                 exerciseLog={exLog}
-                exerciseMeta={exerciseMetaMap.get(exLog.exerciseId)}
+                exerciseMeta={exMeta}
                 memory={getExerciseMemory(data.logs, exLog.exerciseId, todayDate)}
                 onToggleSet={(setId) => toggleSetCompleted(exLog.id, setId)}
                 onToggleExerciseComplete={() => toggleExerciseCompleted(exLog.id)}
+                onOpenGuide={
+                  exMeta
+                    ? () => setGuideModal(getExerciseGuide(exMeta, data.exercises))
+                    : undefined
+                }
                 onUpdateSet={(setId, patch) => updateSetValue(exLog.id, setId, patch)}
                 onAddSet={() => addSetToExercise(exLog.id)}
                 onRemoveSet={(setId) => removeSetFromExercise(exLog.id, setId)}
                 onRemoveExercise={() => removeExerciseFromToday(exLog.id)}
               />
-            ))}
+              );
+            })}
 
             <Pressable
               onPress={openAddPicker}
@@ -554,11 +622,15 @@ export default function TodayScreen() {
         celebration={lastCelebration}
         onClose={dismissCelebration}
         onAddPracticedExercises={openPracticedPicker}
+        onCapturePhoto={handleCapturePhoto}
       />
 
       <ExercisePickerModal
         visible={pickerOpen}
         exercises={data.exercises}
+        favoriteIds={favoriteExerciseIds}
+        recentExercises={recentExercises}
+        onToggleFavorite={toggleFavoriteExercise}
         title={pickerMode === 'practiced' || isCompleted ? '添加今日已练项目' : '挑选动作'}
         subtitle={
           pickerMode === 'practiced' || isCompleted
@@ -605,6 +677,77 @@ export default function TodayScreen() {
           }
         }}
         onClose={() => setNewExerciseOpen(false)}
+      />
+
+      <ConfirmDialogModal
+        visible={undoDialogOpen}
+        icon="arrow-undo-circle"
+        iconTone="danger"
+        title="撤销今日打卡？"
+        message="如果只是误触了打卡，可以选择仅撤销打卡状态保留已填项目，或直接清空今天全部记录（5 秒内仍可一键恢复）。"
+        actions={[
+          {
+            label: '仅撤销打卡状态（保留已练项目）',
+            sublabel: '回到未打卡进行中状态，稍后可重新打卡',
+            tone: 'neutral',
+            icon: 'arrow-undo-outline',
+            onPress: () => undoTodayCheckIn('keep_items'),
+          },
+          {
+            label: '清空今日全部记录',
+            sublabel: '删除今日打卡与所有已添加项目，重置为原计划',
+            tone: 'danger',
+            icon: 'trash-outline',
+            onPress: () => undoTodayCheckIn('clear_all'),
+          },
+        ]}
+        onClose={() => setUndoDialogOpen(false)}
+      />
+
+      <ExerciseDetailModal
+        visible={Boolean(guideModal)}
+        guide={guideModal}
+        isFavorite={
+          guideModal ? favoriteExerciseIds.includes(guideModal.exercise.id) : false
+        }
+        onToggleFavorite={toggleFavoriteExercise}
+        onSelectAlternative={(alt) => setGuideModal(getExerciseGuide(alt, data.exercises))}
+        onAddPracticed={(exerciseId) => addPracticedExercisesToToday([exerciseId])}
+        onClose={() => setGuideModal(null)}
+      />
+
+      <PhotoLightboxModal
+        visible={Boolean(activePhoto)}
+        item={
+          activePhoto
+            ? photoGallery.find((i) => i.photo.id === activePhoto.photo.id) ?? activePhoto
+            : null
+        }
+        uri={activePhoto ? photoUriMap[activePhoto.photo.id] : undefined}
+        onToggleWatermark={togglePhotoWatermark}
+        onDeletePhoto={(date, photoId) => {
+          removePhotoFromDate(date, photoId);
+          setActivePhoto(null);
+        }}
+        onClose={() => setActivePhoto(null)}
+      />
+
+      <ConfirmDialogModal
+        visible={Boolean(photoErrorMsg)}
+        icon="camera"
+        iconTone="info"
+        title="拍照提示"
+        message={photoErrorMsg ?? ''}
+        actions={[]}
+        cancelLabel="知道了"
+        onClose={() => setPhotoErrorMsg(null)}
+      />
+
+      <UndoToast
+        snapshot={undoSnapshot}
+        onUndo={restoreLastUndo}
+        onDismiss={dismissUndo}
+        bottomOffset={74}
       />
     </SafeAreaView>
   );

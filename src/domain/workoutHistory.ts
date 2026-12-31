@@ -3,12 +3,14 @@ import type {
   CheckInCelebration,
   DailyWorkoutLog,
   PracticedExerciseSummary,
+  UndoCheckInMode,
   WorkoutExerciseLog,
   WorkoutHistoryEntry,
   WorkoutHistoryFilter,
   WorkoutHistoryMonthGroup,
   WorkoutSetLog,
 } from '../types/fitness';
+import { getTodayDateString } from './dateUtils';
 import { computeGamificationStats, reconcileUnlockedBadges } from './gamification';
 import { summarizeLogProgress } from './planResolver';
 
@@ -247,4 +249,96 @@ export function applyTodayCheckIn(
       newlyUnlockedBadges: newlyUnlocked,
     },
   };
+}
+
+// Destructive edits must evaluate the remaining history without prior unlocks.
+function recalculateUnlockedBadges(
+  state: AppDataState,
+  nowIso: string,
+  referenceToday = getTodayDateString(new Date(nowIso))
+): AppDataState {
+  const { badges } = computeGamificationStats({ ...state, unlockedBadges: {} }, referenceToday);
+  const unlockedBadges: Record<string, string> = {};
+  for (const { definition, unlocked } of badges) {
+    if (unlocked) unlockedBadges[definition.id] = state.unlockedBadges[definition.id] ?? nowIso;
+  }
+  return { ...state, unlockedBadges };
+}
+
+export function applyUndoTodayCheckIn(
+  prev: AppDataState,
+  date: string,
+  mode: UndoCheckInMode,
+  nowIso: string
+): AppDataState {
+  const log = prev.logs[date];
+  if (!log) return prev;
+
+  let profile = prev.profile;
+  const active = prev.plans.find((plan) => plan.id === profile.activePlanId);
+  // Reverse the check-in advance once, so checking in again cannot skip a cycle day.
+  if (
+    log.status === 'completed' &&
+    !log.isCustomOverride &&
+    active?.mode === 'cycle' &&
+    (!log.planId || log.planId === active.id) &&
+    active.days.length > 0
+  ) {
+    const count = active.days.length;
+    profile = {
+      ...profile,
+      activeCycleDayIndex: (profile.activeCycleDayIndex + count - 1) % count,
+    };
+  }
+
+  const logs = { ...prev.logs };
+  if (mode === 'clear_all') {
+    delete logs[date];
+  } else {
+    logs[date] = { ...log, status: 'planned', updatedAt: nowIso };
+    delete logs[date].checkedInAt;
+  }
+  return recalculateUnlockedBadges({ ...prev, profile, logs }, nowIso, date);
+}
+
+export function applyDeleteHistoryDate(
+  prev: AppDataState,
+  date: string,
+  nowIso: string
+): AppDataState {
+  if (!prev.logs[date]) return prev;
+  const logs = { ...prev.logs };
+  delete logs[date];
+  return recalculateUnlockedBadges({ ...prev, logs }, nowIso);
+}
+
+export function applyRemoveHistoryExercise(
+  prev: AppDataState,
+  date: string,
+  exerciseLogId: string,
+  nowIso: string
+): AppDataState {
+  const log = prev.logs[date];
+  if (!log) return prev;
+  const exercises = log.exercises.filter((exercise) => exercise.id !== exerciseLogId);
+  if (exercises.length === log.exercises.length) return prev;
+
+  const logs = {
+    ...prev.logs,
+    [date]: { ...log, exercises, updatedAt: nowIso, isCustomOverride: true },
+  };
+  return recalculateUnlockedBadges({ ...prev, logs }, nowIso);
+}
+
+export function applyClearHistoryLogs(
+  prev: AppDataState,
+  nowIso: string,
+  options?: { includeBodyWeights?: boolean }
+): AppDataState {
+  return recalculateUnlockedBadges({
+    ...prev,
+    logs: {},
+    profile: { ...prev.profile, activeCycleDayIndex: 0 },
+    ...(options?.includeBodyWeights && { bodyWeights: [] }),
+  }, nowIso);
 }

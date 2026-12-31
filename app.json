@@ -37,7 +37,14 @@
           "backgroundColor": "#F7F6F2"
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "燃力打卡需要访问相册，以便选择你的健身打卡照片并仅保存在本地设备。",
+          "cameraPermission": "燃力打卡需要使用相机，以便拍摄健身打卡纪念照并仅保存在本地设备。"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

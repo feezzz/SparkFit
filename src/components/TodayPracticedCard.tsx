@@ -3,14 +3,21 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { formatDurationLabel } from '../domain/dateUtils';
 import { CATEGORY_MAP, COLORS, DUO_CARD, HIT_SLOP_SM, TABULAR_NUMS } from '../theme/tokens';
-import type { PracticedExerciseSummary, WorkoutHistoryEntry } from '../types/fitness';
+import type { CheckInPhotoMeta, PracticedExerciseSummary, WorkoutHistoryEntry } from '../types/fitness';
+import { PhotoWatermarkView } from './PhotoWatermarkView';
 
 interface TodayPracticedCardProps {
   summary: WorkoutHistoryEntry;
   isCheckedIn: boolean;
   hasPlannedItems: boolean;
+  photos?: CheckInPhotoMeta[];
+  photoUriMap?: Record<string, string>;
+  streak?: number;
+  onCapturePhoto?: (source: 'camera' | 'library') => void;
+  onPressPhoto?: (photo: CheckInPhotoMeta) => void;
   onAddPracticed: () => void;
   onQuickCheckIn: () => void;
+  onRequestUndoCheckIn?: () => void;
   onOpenHistory: () => void;
   onRemoveExercise?: (exerciseLogId: string) => void;
 }
@@ -38,8 +45,14 @@ export function TodayPracticedCard({
   summary,
   isCheckedIn,
   hasPlannedItems,
+  photos = [],
+  photoUriMap = {},
+  streak = 0,
+  onCapturePhoto,
+  onPressPhoto,
   onAddPracticed,
   onQuickCheckIn,
+  onRequestUndoCheckIn,
   onOpenHistory,
   onRemoveExercise,
 }: TodayPracticedCardProps) {
@@ -110,9 +123,21 @@ export function TodayPracticedCard({
         />
         <Text style={[styles.statusText, isCheckedIn && styles.statusTextDone]} numberOfLines={2}>
           {isCheckedIn
-            ? `${checkInTime ? `${checkInTime} 已打卡` : '今日已打卡'} · 添加的项目实时保存，过了今天自动归档到历史`
+            ? `${checkInTime ? `${checkInTime} 已打卡` : '今日已打卡'} · 添加的项目实时保存，过了今天自动归档`
             : '支持先打卡，再把今天练过的项目逐个添加上来'}
         </Text>
+        {isCheckedIn && onRequestUndoCheckIn && (
+          <Pressable
+            onPress={onRequestUndoCheckIn}
+            style={({ pressed }) => [styles.undoChipBtn, pressed && { opacity: 0.72 }]}
+            hitSlop={HIT_SLOP_SM}
+            accessibilityRole="button"
+            accessibilityLabel="撤销或清除今日打卡"
+          >
+            <Ionicons name="arrow-undo-outline" size={12} color={COLORS.danger} />
+            <Text style={styles.undoChipText}>撤销</Text>
+          </Pressable>
+        )}
       </View>
 
       {/* Body */}
@@ -296,6 +321,74 @@ export function TodayPracticedCard({
           </View>
         </>
       )}
+
+      {/* Check-in Photo Diary Strip */}
+      {(isCheckedIn || photos.length > 0) && onCapturePhoto && (
+        <View style={styles.photoSection}>
+          <View style={styles.photoHeadRow}>
+            <View style={styles.photoTitleGroup}>
+              <Ionicons name="camera" size={14} color={COLORS.blueDark} />
+              <Text style={styles.photoTitle}>今日打卡照</Text>
+              <Text style={[styles.photoCount, TABULAR_NUMS]}>{photos.length}/3</Text>
+            </View>
+
+            {photos.length < 3 && (
+              <View style={styles.photoActionBtns}>
+                <Pressable
+                  onPress={() => onCapturePhoto('camera')}
+                  style={({ pressed }) => [styles.photoSmallBtn, pressed && { opacity: 0.76 }]}
+                  hitSlop={HIT_SLOP_SM}
+                  accessibilityRole="button"
+                  accessibilityLabel="拍摄今日打卡照"
+                >
+                  <Ionicons name="camera-outline" size={13} color={COLORS.blueDark} />
+                  <Text style={styles.photoSmallBtnText}>拍照</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => onCapturePhoto('library')}
+                  style={({ pressed }) => [styles.photoSmallBtn, pressed && { opacity: 0.76 }]}
+                  hitSlop={HIT_SLOP_SM}
+                  accessibilityRole="button"
+                  accessibilityLabel="从相册选择打卡照"
+                >
+                  <Ionicons name="images-outline" size={13} color={COLORS.blueDark} />
+                  <Text style={styles.photoSmallBtnText}>相册</Text>
+                </Pressable>
+              </View>
+            )}
+          </View>
+
+          {photos.length > 0 ? (
+            <View style={styles.photoThumbsRow}>
+              {photos.map((photo) => (
+                <Pressable
+                  key={photo.id}
+                  onPress={() => onPressPhoto?.(photo)}
+                  style={({ pressed }) => [styles.photoThumbSlot, pressed && { opacity: 0.84 }]}
+                  accessibilityRole="button"
+                  accessibilityLabel="查看大图预览"
+                >
+                  <PhotoWatermarkView
+                    uri={photoUriMap[photo.id]}
+                    date={photo.date}
+                    workoutTitle={summary.title}
+                    practicedCount={summary.practicedExerciseCount}
+                    completedSets={summary.completedSets}
+                    streak={streak}
+                    showWatermark={photo.showWatermark}
+                    aspectRatio={1}
+                    compact
+                  />
+                </Pressable>
+              ))}
+            </View>
+          ) : (
+            <Text style={styles.photoHintText}>
+              可选记录练后状态，支持运动水印与历史照片墙对比（纯本地保存）
+            </Text>
+          )}
+        </View>
+      )}
     </View>
   );
 }
@@ -397,6 +490,22 @@ const styles = StyleSheet.create({
   },
   statusTextDone: {
     color: COLORS.duoGreenDark,
+  },
+  undoChipBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    borderRadius: 9,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  undoChipText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.danger,
   },
   emptyBox: {
     backgroundColor: COLORS.bg,
@@ -628,5 +737,66 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: COLORS.obsidian,
+  },
+  photoSection: {
+    marginTop: 12,
+    paddingTop: 11,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    gap: 8,
+  },
+  photoHeadRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  photoTitleGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  photoTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.inkStrong,
+  },
+  photoCount: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.inkMuted,
+  },
+  photoActionBtns: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  photoSmallBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: COLORS.blueSoft,
+    borderWidth: 1,
+    borderColor: COLORS.blueBorder,
+    borderRadius: 9,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+  },
+  photoSmallBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.blueDark,
+  },
+  photoThumbsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  photoThumbSlot: {
+    width: 88,
+  },
+  photoHintText: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: COLORS.inkSecondary,
+    lineHeight: 16,
   },
 });

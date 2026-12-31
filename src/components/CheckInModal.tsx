@@ -19,12 +19,14 @@ interface CheckInModalProps {
   celebration: CheckInCelebration | null;
   onClose: () => void;
   onAddPracticedExercises?: () => void;
+  onCapturePhoto?: (source: 'camera' | 'library') => void;
 }
 
 export function CheckInModal({
   celebration,
   onClose,
   onAddPracticedExercises,
+  onCapturePhoto,
 }: CheckInModalProps) {
   const scaleAnim = useRef(new Animated.Value(0.9)).current;
 
@@ -175,6 +177,36 @@ export function CheckInModal({
                         : '添加今日已练项目'}
                     </Text>
                   </Pressable>
+
+                  {onCapturePhoto && (
+                    <View style={styles.photoRow}>
+                      <Pressable
+                        onPress={() => {
+                          onClose();
+                          onCapturePhoto('camera');
+                        }}
+                        style={({ pressed }) => [styles.photoActionBtn, pressed && { opacity: 0.8 }]}
+                        accessibilityRole="button"
+                        accessibilityLabel="拍一张打卡纪念照"
+                      >
+                        <Ionicons name="camera-outline" size={16} color={COLORS.blueDark} />
+                        <Text style={styles.photoActionText}>拍打卡照</Text>
+                      </Pressable>
+
+                      <Pressable
+                        onPress={() => {
+                          onClose();
+                          onCapturePhoto('library');
+                        }}
+                        style={({ pressed }) => [styles.photoActionBtn, pressed && { opacity: 0.8 }]}
+                        accessibilityRole="button"
+                        accessibilityLabel="从相册选择打卡照"
+                      >
+                        <Ionicons name="images-outline" size={16} color={COLORS.blueDark} />
+                        <Text style={styles.photoActionText}>相册选图</Text>
+                      </Pressable>
+                    </View>
+                  )}
 
                   <Pressable
                     onPress={onClose}
@@ -436,5 +468,26 @@ const styles = StyleSheet.create({
     color: COLORS.inkSecondary,
     fontSize: 14,
     fontWeight: '700',
+  },
+  photoRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  photoActionBtn: {
+    flex: 1,
+    minHeight: 42,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    backgroundColor: COLORS.blueSoft,
+    borderWidth: 1.2,
+    borderColor: COLORS.blueBorder,
+    borderRadius: 13,
+  },
+  photoActionText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.blueDark,
   },
 });

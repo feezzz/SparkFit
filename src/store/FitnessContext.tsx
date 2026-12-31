@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { PRESET_EXERCISES } from '../data/presetExercises';
 import { PRESET_PLANS } from '../data/presetPlans';
 import { parseAndValidateBackup, serializeBackup } from '../domain/backup';
+import { computeBodyWeightSummary, deleteBodyWeightEntry, upsertBodyWeightEntry } from '../domain/bodyWeight';
 import {
   computeDailyQuests,
   computeWeeklyGoalSummary,
@@ -10,7 +11,15 @@ import {
   type WeeklyGoalSummary,
 } from '../domain/dailyQuests';
 import { getTodayDateString } from '../domain/dateUtils';
+import { getRecentFrequentExercises, toggleFavoriteExerciseId } from '../domain/exerciseDiscovery';
 import { computeGamificationStats, reconcileUnlockedBadges } from '../domain/gamification';
+import {
+  applyAddPhotoToLog,
+  applyRemovePhotoFromLog,
+  applyTogglePhotoWatermark,
+  collectPhotoIdsFromLogs,
+  listPhotoGalleryItems,
+} from '../domain/photoDiary';
 import {
   applyAddExercisesToToday,
   buildDailyLogFromPlanDay,
@@ -19,28 +28,49 @@ import {
   type AddExercisesOptions,
 } from '../domain/planResolver';
 import {
+  applyClearHistoryLogs,
+  applyDeleteHistoryDate,
+  applyRemoveHistoryExercise,
   applyTodayCheckIn,
   applyToggleExerciseCompleted,
+  applyUndoTodayCheckIn,
   applyWorkoutLogUpdate,
   buildWorkoutHistory,
   getTodayPracticedSummary,
   withUpdatedSets,
   type CheckInOptions,
 } from '../domain/workoutHistory';
+import { defaultPhotoStorageAdapter, type PhotoStorageAdapter } from '../storage/photoStorageAdapter';
 import { asyncStorageAdapter, type StorageAdapter } from '../storage/storageAdapter';
 import type {
   AppDataState,
+  BodyWeightEntry,
+  BodyWeightSummary,
   CheckInCelebration,
+  CheckInPhotoMeta,
   DailyWorkoutLog,
   Exercise,
   GamificationStats,
+  PhotoGalleryItem,
   PlanDay,
+  UndoCheckInMode,
+  UndoStateSnapshot,
   UserProfile,
   WorkoutExerciseLog,
   WorkoutHistoryEntry,
   WorkoutPlan,
 } from '../types/fitness';
 import { triggerLightImpact, triggerMediumImpact, triggerSuccessNotification } from '../utils/haptics';
+
+const UNDO_WINDOW_MS = 5_000;
+
+// Replacing a plan can discard its generated log, but photos belong to the date.
+function preserveDayPhotos(next: AppDataState, previous?: DailyWorkoutLog): AppDataState {
+  if (!previous?.photos?.length) return next;
+  const { date, photos } = previous;
+  const log = resolveDailyWorkoutLog({ ...next, date });
+  return { ...next, logs: { ...next.logs, [date]: { ...log, photos } } };
+}
 
 export function createInitialAppData(nowIso: string = new Date().toISOString()): AppDataState {
   return {
@@ -62,6 +92,8 @@ export function createInitialAppData(nowIso: string = new Date().toISOString()):
     })),
     logs: {},
     unlockedBadges: {},
+    favoriteExerciseIds: [],
+    bodyWeights: [],
   };
 }
 
@@ -78,6 +110,24 @@ export interface FitnessContextValue {
   stats: GamificationStats;
   activePlan: WorkoutPlan | undefined;
   lastCelebration: CheckInCelebration | null;
+  favoriteExerciseIds: string[];
+  recentExercises: Exercise[];
+  bodyWeights: BodyWeightEntry[];
+  bodyWeightSummary: BodyWeightSummary;
+  undoSnapshot: UndoStateSnapshot | null;
+
+  // Check-in photos
+  photoUriMap: Record<string, string>;
+  photoGallery: PhotoGalleryItem[];
+  addPhotoToToday: (input: {
+    uri: string;
+    width?: number;
+    height?: number;
+    showWatermark?: boolean;
+    caption?: string;
+  }) => Promise<{ ok: true; photo: CheckInPhotoMeta } | { ok: false; error: string }>;
+  removePhotoFromDate: (date: string, photoId: string) => Promise<void>;
+  togglePhotoWatermark: (date: string, photoId: string) => void;
 
   // Today execution
   toggleExerciseCompleted: (exerciseLogId: string) => void;
@@ -99,6 +149,15 @@ export interface FitnessContextValue {
   completeTodayCheckIn(): CheckInCelebration;
   completeTodayCheckIn(options?: CheckInOptions): CheckInCelebration;
   dismissCelebration: () => void;
+  undoTodayCheckIn: (mode: UndoCheckInMode) => void;
+
+  // History & undo
+  deleteHistoryLog: (date: string) => void;
+  removeExerciseFromHistoryLog: (date: string, exerciseLogId: string) => void;
+  restoreLastUndo: () => void;
+  dismissUndo: () => void;
+  clearAllHistoryLogs: (options?: { includeBodyWeights?: boolean }) => void;
+  resetAllData: () => void;
 
   // Plans
   setActivePlan: (planId: string | null) => void;
@@ -117,6 +176,11 @@ export interface FitnessContextValue {
     patch: Partial<Omit<Exercise, 'id' | 'isPreset' | 'createdAt'>>
   ) => void;
   deleteExercise: (exerciseId: string) => void;
+  toggleFavoriteExercise: (exerciseId: string) => void;
+
+  // Body weight
+  upsertBodyWeight: (input: { date?: string; weightKg: number; note?: string }) => void;
+  deleteBodyWeight: (idOrDate: string) => void;
 
   // Profile & Backup
   updateProfile: (patch: Partial<Pick<UserProfile, 'nickname' | 'avatarId'>>) => void;
@@ -129,31 +193,81 @@ const FitnessContext = createContext<FitnessContextValue | null>(null);
 export interface FitnessProviderProps {
   children: React.ReactNode;
   storage?: StorageAdapter;
+  photoStorage?: PhotoStorageAdapter;
 }
 
 export function FitnessProvider({
   children,
   storage = asyncStorageAdapter,
+  photoStorage = defaultPhotoStorageAdapter,
 }: FitnessProviderProps) {
   const [data, setRenderedData] = useState<AppDataState>(() => createInitialAppData());
   const dataRef = useRef(data);
-  // Commands in the same React batch must see preceding edits before the next render.
-  const setData = useCallback((update: React.SetStateAction<AppDataState>) => {
-    const next = typeof update === 'function' ? update(dataRef.current) : update;
-    dataRef.current = next;
-    setRenderedData(next);
-  }, []);
   const [hydrated, setHydrated] = useState(false);
   const [todayDate, setTodayDate] = useState<string>(() => getTodayDateString());
   const [lastCelebration, setLastCelebration] = useState<CheckInCelebration | null>(null);
+  const [undoSnapshot, setUndoSnapshot] = useState<UndoStateSnapshot | null>(null);
+  const undoRef = useRef<UndoStateSnapshot | null>(null);
   const skipFirstPersistRef = useRef(true);
+  const [photoUriMap, setPhotoUriMap] = useState<Record<string, string>>({});
+  const unavailablePhotos = useRef(new Set<string>());
+  const photoGeneration = useRef(0);
+  const pendingPhotoClear = useRef<Promise<void> | null>(null);
+
+  const dismissUndo = useCallback(() => {
+    undoRef.current = null;
+    setUndoSnapshot(null);
+  }, []);
+
+  // Commands in one React batch must see both the latest data and its undo snapshot.
+  const setData = useCallback((update: React.SetStateAction<AppDataState>, undoLabel?: string) => {
+    const prev = dataRef.current;
+    const next = typeof update === 'function' ? update(prev) : update;
+    if (next === prev) return;
+
+    if (undoLabel) {
+      const snapshot: UndoStateSnapshot = {
+        label: undoLabel,
+        capturedAt: new Date().toISOString(),
+        data: JSON.parse(JSON.stringify(prev)),
+      };
+      undoRef.current = snapshot;
+      setUndoSnapshot(snapshot);
+      setLastCelebration(null);
+    } else if (undoRef.current) {
+      // Restoring a full snapshot after another edit would discard that edit.
+      dismissUndo();
+    }
+    dataRef.current = next;
+    setRenderedData(next);
+  }, [dismissUndo]);
+
+  useEffect(() => {
+    if (!undoSnapshot) return;
+    const expiresAt = Date.parse(undoSnapshot.capturedAt) + UNDO_WINDOW_MS;
+    const timer = setTimeout(() => {
+      if (undoRef.current === undoSnapshot) dismissUndo();
+    }, Math.max(0, expiresAt - Date.now()));
+    return () => clearTimeout(timer);
+  }, [undoSnapshot, dismissUndo]);
+
+  const restoreLastUndo = useCallback(() => {
+    const snapshot = undoRef.current;
+    if (!snapshot) return;
+    // The timer may have been suspended while the app was in the background.
+    if (Date.now() - Date.parse(snapshot.capturedAt) >= UNDO_WINDOW_MS) {
+      dismissUndo();
+      return;
+    }
+    setData(snapshot.data);
+  }, [dismissUndo, setData]);
 
   useEffect(() => {
     let active = true;
     storage.load().then((loaded) => {
       if (!active) return;
       if (loaded) {
-        setData(loaded);
+        setData({ favoriteExerciseIds: [], bodyWeights: [], ...loaded });
       }
       setHydrated(true);
     });
@@ -185,6 +299,36 @@ export function FitnessProvider({
     }
     storage.save(data);
   }, [data, hydrated, storage]);
+
+  const photoGallery = useMemo(() => listPhotoGalleryItems(data.logs), [data.logs]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const ids = new Set(collectPhotoIdsFromLogs(data.logs));
+    // Keep deleted days immediately restorable for the duration of the undo toast.
+    if (undoSnapshot) {
+      for (const id of collectPhotoIdsFromLogs(undoSnapshot.data.logs)) ids.add(id);
+    }
+    if (Object.keys(photoUriMap).some((id) => !ids.has(id))) {
+      setPhotoUriMap(Object.fromEntries(Object.entries(photoUriMap).filter(([id]) => ids.has(id))));
+      return;
+    }
+    // A backup can reference files from another device. Retry on import, not on every set edit.
+    const missing = [...ids].filter((id) =>
+      typeof photoUriMap[id] !== 'string' && !unavailablePhotos.current.has(id)
+    );
+    if (!missing.length) return;
+
+    let active = true;
+    photoStorage.loadPhotos(missing).then((uris) => {
+      if (!active) return;
+      for (const id of missing) {
+        if (typeof uris[id] !== 'string') unavailablePhotos.current.add(id);
+      }
+      if (Object.keys(uris).length) setPhotoUriMap((prev) => ({ ...prev, ...uris }));
+    }).catch((error) => console.warn('[SparkFit] Failed to load photos:', error));
+    return () => { active = false; };
+  }, [hydrated, data.logs, undoSnapshot, photoStorage, photoUriMap]);
 
   const activePlan = useMemo(
     () => data.plans.find((p) => p.id === data.profile.activePlanId),
@@ -223,6 +367,13 @@ export function FitnessProvider({
     [data, todayDate]
   );
 
+  const recentExercises = useMemo(
+    () => getRecentFrequentExercises(data.logs, data.exercises, 8),
+    [data.logs, data.exercises]
+  );
+  const bodyWeightSummary = useMemo(() => computeBodyWeightSummary(data.bodyWeights), [data.bodyWeights]);
+  const bodyWeights = useMemo(() => [...bodyWeightSummary.trend].reverse(), [bodyWeightSummary]);
+
   const getTodayForEdit = useCallback(() => {
     const now = new Date();
     const date = getTodayDateString(now);
@@ -235,6 +386,69 @@ export function FitnessProvider({
       : resolveDailyWorkoutLog({ ...state, date });
     return { state, current, nowIso: now.toISOString() };
   }, [data, todayDate, todayLog]);
+
+  const addPhotoToToday = useCallback<FitnessContextValue['addPhotoToToday']>(async (input) => {
+    if (!hydrated || !input.uri) return { ok: false, error: '暂时无法保存照片，请重试。' };
+    const { state, current, nowIso } = getTodayForEdit();
+    const generation = photoGeneration.current;
+    let result = applyAddPhotoToLog(state, current, input, nowIso);
+    if (!result.ok) return result;
+    const { id } = result.photo;
+    try {
+      if (pendingPhotoClear.current) await pendingPhotoClear.current;
+      const uri = await photoStorage.savePhoto(id, input.uri);
+      if (generation !== photoGeneration.current) {
+        await photoStorage.deletePhoto(id);
+        return { ok: false, error: '打卡记录已更改，请重新添加照片。' };
+      }
+      // Another edit or save may have finished while the file was being written.
+      if (dataRef.current !== state) {
+        const latest = dataRef.current;
+        const log = resolveDailyWorkoutLog({ ...latest, date: current.date });
+        result = applyAddPhotoToLog(latest, log, { ...input, id }, nowIso);
+        if (!result.ok) {
+          await photoStorage.deletePhoto(id);
+          return result;
+        }
+      }
+      setPhotoUriMap((prev) => ({ ...prev, [id]: uri }));
+      setData(result.state);
+      return { ok: true, photo: result.photo };
+    } catch (error) {
+      console.warn('[SparkFit] Failed to save photo:', error);
+      return { ok: false, error: '照片保存失败，请检查本地存储空间后重试。' };
+    }
+  }, [getTodayForEdit, hydrated, photoStorage, setData]);
+
+  const removePhotoFromDate = useCallback(async (date: string, photoId: string) => {
+    const prev = dataRef.current;
+    const next = applyRemovePhotoFromLog(prev, date, photoId, new Date().toISOString());
+    if (next === prev) return;
+    setData(next);
+    setPhotoUriMap((map) => {
+      const updated = { ...map };
+      delete updated[photoId];
+      return updated;
+    });
+    try {
+      await photoStorage.deletePhoto(photoId);
+    } catch (error) {
+      console.warn('[SparkFit] Failed to delete photo:', error);
+    }
+  }, [photoStorage, setData]);
+
+  const togglePhotoWatermark = useCallback((date: string, photoId: string) => {
+    setData((prev) => applyTogglePhotoWatermark(prev, date, photoId, new Date().toISOString()));
+  }, [setData]);
+
+  const clearPhotos = useCallback(() => {
+    photoGeneration.current += 1;
+    unavailablePhotos.current.clear();
+    setPhotoUriMap({});
+    pendingPhotoClear.current = photoStorage.clearAllPhotos().catch((error) => {
+      console.warn('[SparkFit] Failed to clear photos:', error);
+    });
+  }, [photoStorage]);
 
   const mutateTodayLog = useCallback(
     (updater: (current: DailyWorkoutLog, state: AppDataState, nowIso: string) => DailyWorkoutLog) => {
@@ -345,14 +559,17 @@ export function FitnessProvider({
 
   const removeExerciseFromToday = useCallback(
     (exerciseLogId: string) => {
+      const { state, current, nowIso } = getTodayForEdit();
+      // An untouched plan exists only on screen. Snapshot the state before saving that day.
+      const base = state.logs[current.date]
+        ? state
+        : { ...state, logs: { ...state.logs, [current.date]: current } };
+      const next = applyRemoveHistoryExercise(base, current.date, exerciseLogId, nowIso);
+      if (next === base) return;
       triggerLightImpact();
-      mutateTodayLog((current) => ({
-        ...current,
-        exercises: current.exercises.filter((ex) => ex.id !== exerciseLogId),
-        isCustomOverride: true,
-      }));
+      setData(next, '已移除今日动作');
     },
-    [mutateTodayLog]
+    [getTodayForEdit, setData]
   );
 
   const swapTodayWorkout = useCallback(
@@ -367,6 +584,7 @@ export function FitnessProvider({
           logs: state.logs,
           isCustomOverride: true,
         });
+        if (current.photos) swapped.photos = current.photos;
         return current.status === 'completed'
           ? { ...swapped, status: 'completed', checkedInAt: current.checkedInAt }
           : swapped;
@@ -395,7 +613,7 @@ export function FitnessProvider({
           updatedAt: nowIso,
         };
       }
-      setData({ ...state, logs });
+      setData(preserveDayPhotos({ ...state, logs }, current));
     },
     [getTodayForEdit, setData]
   );
@@ -406,7 +624,7 @@ export function FitnessProvider({
     triggerLightImpact();
     const logs = { ...state.logs };
     delete logs[current.date];
-    setData({ ...state, logs });
+    setData(preserveDayPhotos({ ...state, logs }, current));
   }, [getTodayForEdit, setData]);
 
   const completeTodayCheckIn = useCallback(
@@ -425,6 +643,39 @@ export function FitnessProvider({
     setLastCelebration(null);
   }, []);
 
+  const undoTodayCheckIn = useCallback((mode: UndoCheckInMode) => {
+    const { state, current, nowIso } = getTodayForEdit();
+    if (mode === 'clear_all') photoGeneration.current += 1;
+    setData(
+      applyUndoTodayCheckIn(state, current.date, mode, nowIso),
+      mode === 'clear_all' ? '已清空今日记录' : '已撤销今日打卡'
+    );
+  }, [getTodayForEdit, setData]);
+
+  const deleteHistoryLog = useCallback((date: string) => {
+    if (date === getTodayDateString()) photoGeneration.current += 1;
+    setData((prev) => applyDeleteHistoryDate(prev, date, new Date().toISOString()), '已删除当日记录');
+  }, [setData]);
+
+  const removeExerciseFromHistoryLog = useCallback((date: string, exerciseLogId: string) => {
+    setData(
+      (prev) => applyRemoveHistoryExercise(prev, date, exerciseLogId, new Date().toISOString()),
+      '已移除历史动作'
+    );
+  }, [setData]);
+
+  const clearAllHistoryLogs = useCallback((options?: { includeBodyWeights?: boolean }) => {
+    clearPhotos();
+    setData((prev) => applyClearHistoryLogs(prev, new Date().toISOString(), options));
+    setLastCelebration(null);
+  }, [clearPhotos, setData]);
+
+  const resetAllData = useCallback(() => {
+    clearPhotos();
+    setData(createInitialAppData());
+    setLastCelebration(null);
+  }, [clearPhotos, setData]);
+
   const setActivePlan = useCallback(
     (planId: string | null) => {
       triggerMediumImpact();
@@ -436,7 +687,7 @@ export function FitnessProvider({
         if (existingToday && existingToday.status !== 'completed') {
           delete nextLogs[date];
         }
-        return {
+        return preserveDayPhotos({
           ...prev,
           profile: {
             ...prev.profile,
@@ -444,7 +695,7 @@ export function FitnessProvider({
             activeCycleDayIndex: 0,
           },
           logs: nextLogs,
-        };
+        }, existingToday);
       });
     },
     [setData]
@@ -494,13 +745,13 @@ export function FitnessProvider({
         ) {
           delete nextLogs[date];
         }
-        return {
+        return preserveDayPhotos({
           ...prev,
           plans: prev.plans.map((p) =>
             p.id !== planId ? p : { ...p, ...patch, updatedAt: nowIso }
           ),
           logs: nextLogs,
-        };
+        }, existingToday);
       });
     },
     [setData]
@@ -590,8 +841,32 @@ export function FitnessProvider({
       return {
         ...prev,
         exercises: prev.exercises.filter((e) => e.id !== exerciseId),
+        favoriteExerciseIds: (prev.favoriteExerciseIds ?? []).filter((id) => id !== exerciseId),
       };
     });
+  }, [setData]);
+
+  const toggleFavoriteExercise = useCallback((exerciseId: string) => {
+    setData((prev) => ({
+      ...prev,
+      favoriteExerciseIds: toggleFavoriteExerciseId(prev.favoriteExerciseIds, exerciseId),
+    }));
+  }, [setData]);
+
+  const upsertBodyWeight = useCallback<FitnessContextValue['upsertBodyWeight']>((input) => {
+    const now = new Date();
+    const date = input.date ?? getTodayDateString(now);
+    setData((prev) => ({
+      ...prev,
+      bodyWeights: upsertBodyWeightEntry(prev.bodyWeights, { ...input, date }, now.toISOString()),
+    }));
+  }, [setData]);
+
+  const deleteBodyWeight = useCallback((idOrDate: string) => {
+    setData((prev) => ({
+      ...prev,
+      bodyWeights: deleteBodyWeightEntry(prev.bodyWeights, idOrDate),
+    }));
   }, [setData]);
 
   const updateProfile = useCallback(
@@ -616,10 +891,13 @@ export function FitnessProvider({
         return { ok: false, error: result.error };
       }
       const reconciled = reconcileUnlockedBadges(result.data, new Date().toISOString(), todayDate);
+      photoGeneration.current += 1;
+      unavailablePhotos.current.clear();
       setData({
         ...result.data,
         unlockedBadges: reconciled.unlockedBadges,
       });
+      setLastCelebration(null);
       triggerSuccessNotification();
       return { ok: true };
     },
@@ -640,6 +918,16 @@ export function FitnessProvider({
       stats,
       activePlan,
       lastCelebration,
+      favoriteExerciseIds: data.favoriteExerciseIds ?? [],
+      recentExercises,
+      bodyWeights,
+      bodyWeightSummary,
+      undoSnapshot,
+      photoUriMap,
+      photoGallery,
+      addPhotoToToday,
+      removePhotoFromDate,
+      togglePhotoWatermark,
       toggleExerciseCompleted,
       toggleSetCompleted,
       updateSetValue,
@@ -653,6 +941,13 @@ export function FitnessProvider({
       resetTodayToPlan,
       completeTodayCheckIn,
       dismissCelebration,
+      undoTodayCheckIn,
+      deleteHistoryLog,
+      removeExerciseFromHistoryLog,
+      restoreLastUndo,
+      dismissUndo,
+      clearAllHistoryLogs,
+      resetAllData,
       setActivePlan,
       createPlan,
       updatePlan,
@@ -661,6 +956,9 @@ export function FitnessProvider({
       createExercise,
       updateExercise,
       deleteExercise,
+      toggleFavoriteExercise,
+      upsertBodyWeight,
+      deleteBodyWeight,
       updateProfile,
       exportBackupJson,
       importBackupJson,
@@ -678,6 +976,15 @@ export function FitnessProvider({
       stats,
       activePlan,
       lastCelebration,
+      recentExercises,
+      bodyWeights,
+      bodyWeightSummary,
+      undoSnapshot,
+      photoUriMap,
+      photoGallery,
+      addPhotoToToday,
+      removePhotoFromDate,
+      togglePhotoWatermark,
       toggleExerciseCompleted,
       toggleSetCompleted,
       updateSetValue,
@@ -691,6 +998,13 @@ export function FitnessProvider({
       resetTodayToPlan,
       completeTodayCheckIn,
       dismissCelebration,
+      undoTodayCheckIn,
+      deleteHistoryLog,
+      removeExerciseFromHistoryLog,
+      restoreLastUndo,
+      dismissUndo,
+      clearAllHistoryLogs,
+      resetAllData,
       setActivePlan,
       createPlan,
       updatePlan,
@@ -699,6 +1013,9 @@ export function FitnessProvider({
       createExercise,
       updateExercise,
       deleteExercise,
+      toggleFavoriteExercise,
+      upsertBodyWeight,
+      deleteBodyWeight,
       updateProfile,
       exportBackupJson,
       importBackupJson,

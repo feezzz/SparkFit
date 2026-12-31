@@ -1,11 +1,15 @@
 import type {
   AppDataState,
   BackupEnvelope,
+  BodyWeightEntry,
+  CheckInPhotoMeta,
   DailyWorkoutLog,
   Exercise,
   ExerciseCategory,
   WorkoutPlan,
 } from '../types/fitness';
+import { isBodyWeightDate } from './bodyWeight';
+import { MAX_PHOTOS_PER_DAY } from './photoDiary';
 
 const VALID_CATEGORIES = new Set<ExerciseCategory>([
   'chest',
@@ -26,7 +30,11 @@ export function serializeBackup(
     appName: 'SparkFit',
     schemaVersion: 1,
     exportedAt,
-    data,
+    data: {
+      ...data,
+      favoriteExerciseIds: data.favoriteExerciseIds ?? [],
+      bodyWeights: data.bodyWeights ?? [],
+    },
   };
   return JSON.stringify(envelope, null, 2);
 }
@@ -37,6 +45,19 @@ export type ParseBackupResult =
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function validateBodyWeight(item: unknown): item is BodyWeightEntry {
+  return (
+    isPlainObject(item) &&
+    typeof item.id === 'string' &&
+    isBodyWeightDate(item.date) &&
+    typeof item.weightKg === 'number' &&
+    Number.isFinite(item.weightKg) &&
+    item.weightKg > 0 &&
+    (item.note === undefined || typeof item.note === 'string') &&
+    typeof item.updatedAt === 'string'
+  );
 }
 
 function validateExercise(item: unknown): item is Exercise {
@@ -78,12 +99,37 @@ function validatePlan(item: unknown): item is WorkoutPlan {
   );
 }
 
+function isPhotoDimension(value: unknown): boolean {
+  return value === undefined || (typeof value === 'number' && Number.isFinite(value) && value > 0);
+}
+
+function validatePhoto(date: string, item: unknown): item is CheckInPhotoMeta {
+  return (
+    isPlainObject(item) &&
+    typeof item.id === 'string' &&
+    /^[a-zA-Z0-9_-]+$/.test(item.id) &&
+    item.date === date &&
+    isBodyWeightDate(item.date) &&
+    typeof item.createdAt === 'string' &&
+    Number.isFinite(Date.parse(item.createdAt)) &&
+    typeof item.showWatermark === 'boolean' &&
+    isPhotoDimension(item.width) &&
+    isPhotoDimension(item.height) &&
+    (item.caption === undefined || typeof item.caption === 'string')
+  );
+}
+
 function validateLog(dateKey: string, item: unknown): item is DailyWorkoutLog {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return false;
   if (!isPlainObject(item)) return false;
   if (
     item.date !== dateKey ||
     typeof item.title !== 'string' ||
+    (item.photos !== undefined && (
+      !Array.isArray(item.photos) ||
+      item.photos.length > MAX_PHOTOS_PER_DAY ||
+      !item.photos.every((photo) => validatePhoto(dateKey, photo))
+    )) ||
     (item.updatedAt !== undefined && typeof item.updatedAt !== 'string') ||
     (item.status !== 'planned' && item.status !== 'completed' && item.status !== 'rest') ||
     !Array.isArray(item.exercises)
@@ -161,13 +207,26 @@ export function parseAndValidateBackup(rawJson: string): ParseBackupResult {
     return { ok: false, error: '健身计划数据包含不合法条目，导入已中止以保护现有数据。' };
   }
 
+  const { favoriteExerciseIds = [], bodyWeights = [] } = payload;
+  if (!Array.isArray(favoriteExerciseIds) || !favoriteExerciseIds.every((id) => typeof id === 'string')) {
+    return { ok: false, error: '收藏动作列表格式无效。' };
+  }
+  if (!Array.isArray(bodyWeights) || !bodyWeights.every(validateBodyWeight)) {
+    return { ok: false, error: '体重记录包含不合法条目。' };
+  }
+
   if (!isPlainObject(payload.logs)) {
     return { ok: false, error: '打卡记录字段格式无效。' };
   }
 
+  const photoIds = new Set<string>();
   for (const [dateKey, logValue] of Object.entries(payload.logs)) {
     if (!validateLog(dateKey, logValue)) {
       return { ok: false, error: `日期 ${dateKey} 的打卡记录结构不合法。` };
+    }
+    for (const photo of logValue.photos ?? []) {
+      if (photoIds.has(photo.id)) return { ok: false, error: '打卡照片 ID 重复。' };
+      photoIds.add(photo.id);
     }
   }
 
@@ -197,6 +256,8 @@ export function parseAndValidateBackup(rawJson: string): ParseBackupResult {
     plans: payload.plans,
     logs: payload.logs as Record<string, DailyWorkoutLog>,
     unlockedBadges,
+    favoriteExerciseIds,
+    bodyWeights,
   };
 
   return { ok: true, data: validated, exportedAt };

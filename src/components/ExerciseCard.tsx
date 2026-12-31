@@ -13,6 +13,7 @@ interface ExerciseCardProps {
   memory?: ExerciseMemorySnapshot | null;
   onToggleSet: (setId: string) => void;
   onToggleExerciseComplete?: () => void;
+  onOpenGuide?: () => void;
   onUpdateSet: (
     setId: string,
     patch: { weightKg?: number; reps?: number; durationSec?: number }
@@ -101,6 +102,7 @@ export const ExerciseCard = React.memo(function ExerciseCard({
   memory,
   onToggleSet,
   onToggleExerciseComplete,
+  onOpenGuide,
   onUpdateSet,
   onAddSet,
   onRemoveSet,
@@ -213,7 +215,21 @@ export const ExerciseCard = React.memo(function ExerciseCard({
               </Pressable>
             )}
 
-            {exerciseMeta?.tips ? (
+            {onOpenGuide ? (
+              <Pressable
+                onPress={onOpenGuide}
+                style={({ pressed }) => [styles.iconBtn, pressed && { opacity: 0.72 }]}
+                hitSlop={HIT_SLOP_SM}
+                accessibilityRole="button"
+                accessibilityLabel={`查看${exerciseLog.exerciseName}动作示范与肌肉图`}
+              >
+                <Ionicons
+                  name="book-outline"
+                  size={ICON_SIZE.sm}
+                  color={COLORS.blueDark}
+                />
+              </Pressable>
+            ) : exerciseMeta?.tips ? (
               <Pressable
                 onPress={() => setShowTips((v) => !v)}
                 style={({ pressed }) => [

@@ -14,14 +14,22 @@ import {
 import type {
   DailyWorkoutLog,
   ExerciseCategory,
+  PhotoGalleryItem,
   PracticedExerciseSummary,
 } from '../types/fitness';
+import { ConfirmDialogModal } from './ConfirmDialogModal';
+import { PhotoWatermarkView } from './PhotoWatermarkView';
 import { SparkyMascot } from './SparkyMascot';
 
 interface HistoryTimelineViewProps {
   logs: Record<string, DailyWorkoutLog>;
   todayDate: string;
+  photoUriMap?: Record<string, string>;
+  photoGallery?: PhotoGalleryItem[];
+  onPressPhoto?: (item: PhotoGalleryItem) => void;
   onGoToToday: () => void;
+  onDeleteDay?: (date: string) => void;
+  onDeleteDayExercise?: (date: string, exerciseLogId: string) => void;
 }
 
 function formatClock(iso?: string): string | null {
@@ -44,12 +52,23 @@ function formatMetricBadge(ex: PracticedExerciseSummary): string {
 export function HistoryTimelineView({
   logs,
   todayDate,
+  photoUriMap = {},
+  photoGallery = [],
+  onPressPhoto,
   onGoToToday,
+  onDeleteDay,
+  onDeleteDayExercise,
 }: HistoryTimelineViewProps) {
   const [scope, setScope] = useState<'all' | 'archived'>('all');
   const [category, setCategory] = useState<ExerciseCategory | 'all'>('all');
   const [query, setQuery] = useState('');
   const [expandedDates, setExpandedDates] = useState<Record<string, boolean>>({});
+  const [confirmDeleteDay, setConfirmDeleteDay] = useState<string | null>(null);
+  const [confirmDeleteItem, setConfirmDeleteItem] = useState<{
+    date: string;
+    exerciseLogId: string;
+    exerciseName: string;
+  } | null>(null);
 
   const allEntriesCount = useMemo(
     () => buildWorkoutHistory(logs, todayDate, { scope: 'all' }).length,
@@ -287,11 +306,27 @@ export function HistoryTimelineView({
                         </View>
                       </View>
 
-                      {clock && (
-                        <Text style={[styles.entryClock, TABULAR_NUMS]}>
-                          {entry.status === 'completed' ? `${clock} 打卡` : clock}
-                        </Text>
-                      )}
+                      <View style={styles.entryTopRight}>
+                        {clock && (
+                          <Text style={[styles.entryClock, TABULAR_NUMS]}>
+                            {entry.status === 'completed' ? `${clock} 打卡` : clock}
+                          </Text>
+                        )}
+                        {onDeleteDay && (
+                          <Pressable
+                            onPress={() => setConfirmDeleteDay(entry.date)}
+                            style={({ pressed }) => [
+                              styles.deleteDayBtn,
+                              pressed && { opacity: 0.72 },
+                            ]}
+                            hitSlop={HIT_SLOP_SM}
+                            accessibilityRole="button"
+                            accessibilityLabel={`删除 ${entry.date} 的训练记录`}
+                          >
+                            <Ionicons name="trash-outline" size={14} color={COLORS.danger} />
+                          </Pressable>
+                        )}
+                      </View>
                     </View>
 
                     {/* Title & Summary KPIs */}
@@ -382,16 +417,40 @@ export function HistoryTimelineView({
                               </View>
 
                               {isExpanded && doneSets.length > 0 && (
-                                <View style={styles.setsRow}>
-                                  {doneSets.map((s) => (
-                                    <View key={s.id} style={styles.setChip}>
-                                      <Text style={[styles.setChipText, TABULAR_NUMS]}>
-                                        {ex.metricType === 'duration'
-                                          ? formatDurationLabel(s.durationSec ?? 0)
-                                          : `${s.weightKg ?? 0}×${s.reps ?? 0}`}
-                                      </Text>
-                                    </View>
-                                  ))}
+                                <View style={styles.expandedProjectFooter}>
+                                  <View style={styles.setsRow}>
+                                    {doneSets.map((s) => (
+                                      <View key={s.id} style={styles.setChip}>
+                                        <Text style={[styles.setChipText, TABULAR_NUMS]}>
+                                          {ex.metricType === 'duration'
+                                            ? formatDurationLabel(s.durationSec ?? 0)
+                                            : `${s.weightKg ?? 0}×${s.reps ?? 0}`}
+                                        </Text>
+                                      </View>
+                                    ))}
+                                  </View>
+
+                                  {onDeleteDayExercise && (
+                                    <Pressable
+                                      onPress={() =>
+                                        setConfirmDeleteItem({
+                                          date: entry.date,
+                                          exerciseLogId: ex.exerciseLogId,
+                                          exerciseName: ex.exerciseName,
+                                        })
+                                      }
+                                      style={({ pressed }) => [
+                                        styles.delItemBtn,
+                                        pressed && { opacity: 0.72 },
+                                      ]}
+                                      hitSlop={HIT_SLOP_SM}
+                                      accessibilityRole="button"
+                                      accessibilityLabel={`删除 ${entry.date} 的 ${ex.exerciseName}`}
+                                    >
+                                      <Ionicons name="trash-outline" size={12} color={COLORS.danger} />
+                                      <Text style={styles.delItemText}>删此项</Text>
+                                    </Pressable>
+                                  )}
                                 </View>
                               )}
                             </View>
@@ -425,6 +484,48 @@ export function HistoryTimelineView({
                         )}
                       </View>
                     )}
+
+                    {/* Check-in Photos Strip for this day */}
+                    {(() => {
+                      const dayPhotos = photoGallery.filter((item) => item.date === entry.date);
+                      if (dayPhotos.length === 0) return null;
+                      return (
+                        <View style={styles.dayPhotosWrap}>
+                          <View style={styles.dayPhotosHead}>
+                            <Ionicons name="camera" size={12} color={COLORS.blueDark} />
+                            <Text style={styles.dayPhotosLabel}>
+                              打卡照片（{dayPhotos.length}）
+                            </Text>
+                          </View>
+                          <View style={styles.dayPhotosRow}>
+                            {dayPhotos.map((item) => (
+                              <Pressable
+                                key={item.photo.id}
+                                onPress={() => onPressPhoto?.(item)}
+                                style={({ pressed }) => [
+                                  styles.dayPhotoThumb,
+                                  pressed && { opacity: 0.84 },
+                                ]}
+                                accessibilityRole="button"
+                                accessibilityLabel={`查看 ${entry.date} 打卡照`}
+                              >
+                                <PhotoWatermarkView
+                                  uri={photoUriMap[item.photo.id]}
+                                  date={item.date}
+                                  workoutTitle={item.workoutTitle}
+                                  practicedCount={item.practicedCount}
+                                  completedSets={item.completedSets}
+                                  streak={item.streakAtDate}
+                                  showWatermark={item.photo.showWatermark}
+                                  aspectRatio={1}
+                                  compact
+                                />
+                              </Pressable>
+                            ))}
+                          </View>
+                        </View>
+                      );
+                    })()}
                   </View>
                 );
               })}
@@ -432,6 +533,56 @@ export function HistoryTimelineView({
           ))}
         </View>
       )}
+
+      <ConfirmDialogModal
+        visible={Boolean(confirmDeleteDay)}
+        icon="trash"
+        iconTone="danger"
+        title="删除当日打卡记录？"
+        message={
+          confirmDeleteDay
+            ? `确定删除 ${formatFriendlyDate(confirmDeleteDay)} 的打卡和已练项目吗？删除后会自动重算连击与经验，5 秒内可撤销恢复。`
+            : ''
+        }
+        actions={[
+          {
+            label: '确认删除该日记录',
+            tone: 'danger',
+            icon: 'trash',
+            onPress: () => {
+              if (confirmDeleteDay && onDeleteDay) onDeleteDay(confirmDeleteDay);
+              setConfirmDeleteDay(null);
+            },
+          },
+        ]}
+        onClose={() => setConfirmDeleteDay(null)}
+      />
+
+      <ConfirmDialogModal
+        visible={Boolean(confirmDeleteItem)}
+        icon="trash"
+        iconTone="danger"
+        title="删除这个已练项目？"
+        message={
+          confirmDeleteItem
+            ? `确定从 ${formatFriendlyDate(confirmDeleteItem.date)} 的记录中移除「${confirmDeleteItem.exerciseName}」吗？5 秒内可撤销恢复。`
+            : ''
+        }
+        actions={[
+          {
+            label: '确认移除',
+            tone: 'danger',
+            icon: 'trash',
+            onPress: () => {
+              if (confirmDeleteItem && onDeleteDayExercise) {
+                onDeleteDayExercise(confirmDeleteItem.date, confirmDeleteItem.exerciseLogId);
+              }
+              setConfirmDeleteItem(null);
+            },
+          },
+        ]}
+        onClose={() => setConfirmDeleteItem(null)}
+      />
     </View>
   );
 }
@@ -641,6 +792,37 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: COLORS.inkMuted,
   },
+  entryTopRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  deleteDayBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: COLORS.dangerSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  expandedProjectFooter: {
+    gap: 7,
+  },
+  delItemBtn: {
+    alignSelf: 'flex-end',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: COLORS.dangerSoft,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  delItemText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.danger,
+  },
   entryTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -776,5 +958,29 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: COLORS.white,
+  },
+  dayPhotosWrap: {
+    marginTop: 10,
+    paddingTop: 9,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.cardSoft,
+    gap: 7,
+  },
+  dayPhotosHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  dayPhotosLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.inkSecondary,
+  },
+  dayPhotosRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  dayPhotoThumb: {
+    width: 74,
   },
 });

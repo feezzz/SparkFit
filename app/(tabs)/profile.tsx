@@ -11,7 +11,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackupModal } from '../../src/components/BackupModal';
 import { BadgeIcon } from '../../src/components/BadgeIcon';
+import { BodyWeightCard } from '../../src/components/BodyWeightCard';
+import { ConfirmDialogModal } from '../../src/components/ConfirmDialogModal';
 import { ExerciseLibraryModal } from '../../src/components/ExerciseLibraryModal';
+import { PhotoGalleryModal } from '../../src/components/PhotoGalleryModal';
 import { useFitness } from '../../src/store/FitnessContext';
 import {
   AVATAR_PRESETS,
@@ -26,12 +29,23 @@ import type { BadgeProgress } from '../../src/types/fitness';
 export default function ProfileScreen() {
   const {
     data,
+    todayDate,
     stats,
     weeklyGoal,
+    bodyWeights,
+    bodyWeightSummary,
+    photoUriMap,
+    photoGallery,
     updateProfile,
     createExercise,
     updateExercise,
     deleteExercise,
+    upsertBodyWeight,
+    deleteBodyWeight,
+    removePhotoFromDate,
+    togglePhotoWatermark,
+    clearAllHistoryLogs,
+    resetAllData,
     exportBackupJson,
     importBackupJson,
   } = useFitness();
@@ -40,7 +54,9 @@ export default function ProfileScreen() {
   const [nicknameDraft, setNicknameDraft] = useState(data.profile.nickname);
   const [selectedBadge, setSelectedBadge] = useState<BadgeProgress | null>(null);
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const [galleryOpen, setGalleryOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
+  const [cleanupOpen, setCleanupOpen] = useState(false);
 
   const currentAvatar =
     AVATAR_PRESETS.find((a) => a.id === data.profile.avatarId) ?? AVATAR_PRESETS[0];
@@ -261,12 +277,21 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        {/* 2 Side-by-Side Square Tool Cards */}
-        <View style={styles.toolsRow}>
+        {/* Personal Body Weight Tracker Card */}
+        <BodyWeightCard
+          todayDate={todayDate}
+          entries={bodyWeights}
+          summary={bodyWeightSummary}
+          onUpsert={upsertBodyWeight}
+          onDelete={deleteBodyWeight}
+        />
+
+        {/* 2x2 Tool Cards Grid */}
+        <View style={styles.toolsGrid}>
           <Pressable
             onPress={() => setLibraryOpen(true)}
             style={({ pressed }) => [
-              styles.toolSquareCard,
+              styles.toolGridCard,
               { borderBottomColor: COLORS.primary },
               pressed && { opacity: 0.82 },
             ]}
@@ -274,7 +299,7 @@ export default function ProfileScreen() {
             accessibilityLabel="打开动作库管理"
           >
             <View style={[styles.toolIconCircle, { backgroundColor: COLORS.primarySoft }]}>
-              <Ionicons name="fitness" size={23} color={COLORS.primaryDark} />
+              <Ionicons name="fitness" size={22} color={COLORS.primaryDark} />
             </View>
             <Text style={styles.toolCardTitle}>动作库</Text>
             <View style={styles.toolBadge}>
@@ -283,9 +308,30 @@ export default function ProfileScreen() {
           </Pressable>
 
           <Pressable
+            onPress={() => setGalleryOpen(true)}
+            style={({ pressed }) => [
+              styles.toolGridCard,
+              { borderBottomColor: COLORS.purple },
+              pressed && { opacity: 0.82 },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="打开打卡照片墙与前后对比"
+          >
+            <View style={[styles.toolIconCircle, { backgroundColor: COLORS.purpleSoft }]}>
+              <Ionicons name="images" size={22} color={COLORS.purple} />
+            </View>
+            <Text style={styles.toolCardTitle}>照片墙</Text>
+            <View style={[styles.toolBadge, { backgroundColor: COLORS.purpleSoft }]}>
+              <Text style={[styles.toolBadgeText, TABULAR_NUMS, { color: COLORS.purple }]}>
+                {photoGallery.length} 张
+              </Text>
+            </View>
+          </Pressable>
+
+          <Pressable
             onPress={() => setBackupOpen(true)}
             style={({ pressed }) => [
-              styles.toolSquareCard,
+              styles.toolGridCard,
               { borderBottomColor: COLORS.duoGreenDark },
               pressed && { opacity: 0.82 },
             ]}
@@ -298,6 +344,25 @@ export default function ProfileScreen() {
             <Text style={styles.toolCardTitle}>本地备份</Text>
             <View style={[styles.toolBadge, { backgroundColor: COLORS.duoGreenSoft }]}>
               <Text style={[styles.toolBadgeText, { color: COLORS.duoGreenDark }]}>JSON</Text>
+            </View>
+          </Pressable>
+
+          <Pressable
+            onPress={() => setCleanupOpen(true)}
+            style={({ pressed }) => [
+              styles.toolGridCard,
+              { borderBottomColor: COLORS.danger },
+              pressed && { opacity: 0.82 },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="清除本地数据"
+          >
+            <View style={[styles.toolIconCircle, { backgroundColor: COLORS.dangerSoft }]}>
+              <Ionicons name="trash-outline" size={22} color={COLORS.danger} />
+            </View>
+            <Text style={styles.toolCardTitle}>数据清理</Text>
+            <View style={[styles.toolBadge, { backgroundColor: COLORS.dangerSoft }]}>
+              <Text style={[styles.toolBadgeText, { color: COLORS.danger }]}>防误触</Text>
             </View>
           </Pressable>
         </View>
@@ -389,11 +454,47 @@ export default function ProfileScreen() {
         onClose={() => setLibraryOpen(false)}
       />
 
+      <PhotoGalleryModal
+        visible={galleryOpen}
+        items={photoGallery}
+        uriMap={photoUriMap}
+        onToggleWatermark={togglePhotoWatermark}
+        onDeletePhoto={(date, photoId) => {
+          removePhotoFromDate(date, photoId);
+        }}
+        onClose={() => setGalleryOpen(false)}
+      />
+
       <BackupModal
         visible={backupOpen}
         onExportJson={exportBackupJson}
         onImportJson={importBackupJson}
         onClose={() => setBackupOpen(false)}
+      />
+
+      <ConfirmDialogModal
+        visible={cleanupOpen}
+        icon="warning"
+        iconTone="danger"
+        title="数据清理与重置"
+        message="建议清理前先点「本地备份」导出 JSON。请选择清理范围："
+        actions={[
+          {
+            label: '仅清空打卡历史',
+            sublabel: '清除所有日期打卡记录，保留自定义动作、计划与体重',
+            tone: 'neutral',
+            icon: 'calendar-clear-outline',
+            onPress: () => clearAllHistoryLogs({ includeBodyWeights: false }),
+          },
+          {
+            label: '恢复出厂设置（清空全部）',
+            sublabel: '删除全部历史、体重、收藏、自建计划与自定义动作',
+            tone: 'danger',
+            icon: 'trash-outline',
+            onPress: () => resetAllData(),
+          },
+        ]}
+        onClose={() => setCleanupOpen(false)}
       />
     </SafeAreaView>
   );
@@ -681,6 +782,12 @@ const styles = StyleSheet.create({
     gap: 10,
     marginBottom: 18,
   },
+  toolsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginBottom: 18,
+  },
   toolSquareCard: {
     ...DUO_CARD,
     flex: 1,
@@ -688,6 +795,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     alignItems: 'center',
     gap: 7,
+  },
+  toolGridCard: {
+    ...DUO_CARD,
+    width: '48%',
+    flexGrow: 1,
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    gap: 6,
   },
   toolIconCircle: {
     width: 46,
