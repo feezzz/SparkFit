@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import React from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { COLORS } from '../../src/theme/tokens';
+import { COLORS, ICON_SIZE } from '../../src/theme/tokens';
 
 type SparkTabBarProps = Parameters<
   NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>
@@ -14,7 +14,6 @@ interface TabMeta {
   inactiveIcon: keyof typeof Ionicons.glyphMap;
   activeColor: string;
   activeBg: string;
-  activeBorder: string;
 }
 
 const TAB_META: Record<string, TabMeta> = {
@@ -24,7 +23,6 @@ const TAB_META: Record<string, TabMeta> = {
     inactiveIcon: 'flame-outline',
     activeColor: COLORS.primaryDark,
     activeBg: COLORS.primarySoft,
-    activeBorder: COLORS.primaryBorder,
   },
   plans: {
     label: '计划',
@@ -32,7 +30,6 @@ const TAB_META: Record<string, TabMeta> = {
     inactiveIcon: 'barbell-outline',
     activeColor: COLORS.blueDark,
     activeBg: COLORS.blueSoft,
-    activeBorder: COLORS.blueBorder,
   },
   calendar: {
     label: '日历',
@@ -40,15 +37,13 @@ const TAB_META: Record<string, TabMeta> = {
     inactiveIcon: 'calendar-outline',
     activeColor: COLORS.duoGreenDark,
     activeBg: COLORS.duoGreenSoft,
-    activeBorder: COLORS.duoGreenBorder,
   },
   profile: {
     label: '我的',
     activeIcon: 'trophy',
     inactiveIcon: 'trophy-outline',
-    activeColor: COLORS.purpleDark,
+    activeColor: COLORS.purple,
     activeBg: COLORS.purpleSoft,
-    activeBorder: COLORS.purpleBorder,
   },
 };
 
@@ -66,7 +61,6 @@ function SparkFitTabBar({ state, emitter, navigateToTab, insets }: SparkTabBarPr
             inactiveIcon: 'ellipse-outline',
             activeColor: COLORS.blueDark,
             activeBg: COLORS.blueSoft,
-            activeBorder: COLORS.blueBorder,
           };
 
           const onPress = () => {
@@ -85,22 +79,14 @@ function SparkFitTabBar({ state, emitter, navigateToTab, insets }: SparkTabBarPr
               key={route.key}
               onPress={onPress}
               accessibilityRole="tab"
+              accessibilityLabel={meta.label}
               accessibilityState={{ selected: isFocused }}
-              style={({ pressed }) => [styles.tabBtn, pressed && { transform: [{ scale: 0.94 }] }]}
+              style={({ pressed }) => [styles.tabBtn, pressed && { opacity: 0.72 }]}
             >
-              <View
-                style={[
-                  styles.duoTile,
-                  isFocused && {
-                    backgroundColor: meta.activeBg,
-                    borderColor: meta.activeBorder,
-                    borderWidth: 2,
-                  },
-                ]}
-              >
+              <View style={[styles.pillTile, isFocused && { backgroundColor: meta.activeBg }]}>
                 <Ionicons
                   name={isFocused ? meta.activeIcon : meta.inactiveIcon}
-                  size={22}
+                  size={ICON_SIZE.md + 1}
                   color={isFocused ? meta.activeColor : COLORS.inkMuted}
                 />
                 <Text
@@ -137,35 +123,34 @@ export default function TabsLayout() {
 const styles = StyleSheet.create({
   barOuter: {
     backgroundColor: COLORS.white,
-    borderTopWidth: 2,
+    borderTopWidth: 1.5,
     borderTopColor: COLORS.border,
-    paddingTop: 7,
-    paddingHorizontal: 10,
+    paddingTop: 8,
+    paddingHorizontal: 12,
   },
   barInner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 6,
+    gap: 8,
   },
   tabBtn: {
     flex: 1,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  duoTile: {
+  pillTile: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 5,
-    paddingHorizontal: 12,
+    paddingVertical: 6,
+    paddingHorizontal: 14,
     borderRadius: 14,
-    borderWidth: 2,
-    borderColor: 'transparent',
-    minWidth: 64,
+    minWidth: 68,
   },
   tabLabel: {
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '600',
     color: COLORS.inkMuted,
     marginTop: 2,
   },

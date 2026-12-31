@@ -2,11 +2,13 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
+  type ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CheckInModal } from '../../src/components/CheckInModal';
@@ -20,7 +22,14 @@ import { formatFriendlyDate } from '../../src/domain/dateUtils';
 import { summarizeLogProgress } from '../../src/domain/planResolver';
 import { getExerciseMemory } from '../../src/domain/workoutMemory';
 import { useFitness } from '../../src/store/FitnessContext';
-import { COLORS, DUO_CARD, TABULAR_NUMS } from '../../src/theme/tokens';
+import {
+  COLORS,
+  DUO_CARD,
+  HERO_BLOCK_SHADOW,
+  HIT_SLOP_SM,
+  ICON_SIZE,
+  TABULAR_NUMS,
+} from '../../src/theme/tokens';
 
 const QUEST_ICON_MAP: Record<DailyQuestIcon, keyof typeof Ionicons.glyphMap> = {
   sets: 'flame',
@@ -74,38 +83,53 @@ export default function TodayScreen() {
         ? 'working'
         : 'ready';
 
-  const unitBg = isCompleted ? COLORS.duoGreen : isRest ? COLORS.slateMid : COLORS.primary;
-  const unitLip = isCompleted ? COLORS.duoGreenDark : isRest ? COLORS.slateDark : COLORS.primaryDark;
+  const heroAccent = isCompleted
+    ? COLORS.duoGreen
+    : isRest
+      ? '#64748B'
+      : COLORS.primary;
 
   if (!hydrated) {
     return (
       <SafeAreaView style={styles.loadingWrap}>
-        <ActivityIndicator size="large" color={COLORS.duoGreen} />
+        <ActivityIndicator size="large" color={COLORS.primary} />
       </SafeAreaView>
     );
   }
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      {/* Duolingo Signature Compact Top HUD */}
+      {/* Pro Max High-Contrast Compact HUD */}
       <View style={styles.hudBar}>
         <View style={styles.hudLeft}>
-          <View style={[styles.hudChip, { backgroundColor: COLORS.primarySoft, borderColor: COLORS.primaryBorder }]}>
-            <Ionicons name="flame" size={16} color={COLORS.primary} />
+          <View
+            style={[styles.hudChip, { backgroundColor: COLORS.primarySoft, borderColor: COLORS.primaryBorder }]}
+            accessible
+            accessibilityLabel={`连续打卡 ${stats.currentStreak} 天`}
+          >
+            <Ionicons name="flame" size={15} color={COLORS.primaryDark} />
             <Text style={[styles.hudValue, TABULAR_NUMS, { color: COLORS.primaryDark }]}>
               {stats.currentStreak}
             </Text>
           </View>
 
-          <View style={[styles.hudChip, { backgroundColor: COLORS.goldSoft, borderColor: COLORS.goldBorder }]}>
-            <Ionicons name="flash" size={15} color={COLORS.goldDark} />
+          <View
+            style={[styles.hudChip, { backgroundColor: COLORS.goldSoft, borderColor: COLORS.goldBorder }]}
+            accessible
+            accessibilityLabel={`总经验 ${stats.totalXp}`}
+          >
+            <Ionicons name="flash" size={14} color={COLORS.goldDark} />
             <Text style={[styles.hudValue, TABULAR_NUMS, { color: COLORS.goldDark }]}>
               {stats.totalXp}
             </Text>
           </View>
 
-          <View style={[styles.hudChip, { backgroundColor: COLORS.blueSoft, borderColor: COLORS.blueBorder }]}>
-            <Ionicons name="ribbon" size={15} color={COLORS.blueDark} />
+          <View
+            style={[styles.hudChip, { backgroundColor: COLORS.blueSoft, borderColor: COLORS.blueBorder }]}
+            accessible
+            accessibilityLabel={`等级 ${stats.level}`}
+          >
+            <Ionicons name="ribbon" size={14} color={COLORS.blueDark} />
             <Text style={[styles.hudValue, TABULAR_NUMS, { color: COLORS.blueDark }]}>
               Lv.{stats.level}
             </Text>
@@ -119,12 +143,13 @@ export default function TodayScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Chunky Duolingo Colored Unit Banner */}
-        <View style={[styles.unitBanner, { backgroundColor: unitBg, borderBottomColor: unitLip }]}>
-          <View style={styles.unitLeft}>
-            <View style={styles.unitTagRow}>
-              <View style={styles.unitPlanPill}>
-                <Text style={styles.unitPlanText} numberOfLines={1}>
+        {/* Pro Max Vibrant & Block-based Obsidian Hero Stage */}
+        <View style={[styles.heroBlock, HERO_BLOCK_SHADOW, { borderBottomColor: heroAccent }]}>
+          <View style={styles.heroLeft}>
+            <View style={styles.heroTagRow}>
+              <View style={styles.planPill}>
+                <Ionicons name="layers-outline" size={12} color="#CBD5E1" />
+                <Text style={styles.planPillText} numberOfLines={1}>
                   {todayLog.isCustomOverride
                     ? '今日自选'
                     : activePlan
@@ -132,96 +157,129 @@ export default function TodayScreen() {
                       : '自由训练'}
                 </Text>
               </View>
+
               {todayLog.isCustomOverride && activePlan && !isCompleted && (
-                <Pressable onPress={resetTodayToPlan} style={styles.resetPill}>
+                <Pressable
+                  onPress={resetTodayToPlan}
+                  style={({ pressed }) => [styles.resetPill, pressed && { opacity: 0.75 }]}
+                  hitSlop={HIT_SLOP_SM}
+                  accessibilityRole="button"
+                  accessibilityLabel="恢复原计划"
+                >
+                  <Ionicons name="refresh" size={11} color="#F8FAFC" />
                   <Text style={styles.resetPillText}>复原</Text>
                 </Pressable>
               )}
             </View>
 
-            <Text style={styles.unitTitle} numberOfLines={1}>
+            <Text style={styles.heroTitle} numberOfLines={1}>
               {todayLog.title}
             </Text>
 
-            {!isRest && (
-              <View style={styles.unitProgWrap}>
-                <View style={styles.unitProgTrack}>
+            {/* Kinetic Numeric Progress Bar */}
+            {!isRest ? (
+              <View style={styles.heroProgRow}>
+                <View style={styles.heroProgTrack}>
                   <View
                     style={[
-                      styles.unitProgFill,
+                      styles.heroProgFill,
                       {
+                        backgroundColor: heroAccent,
                         width: `${Math.max(
-                          progress.completedSets > 0 || isCompleted ? 12 : 4,
+                          progress.completedSets > 0 || isCompleted ? 10 : 4,
                           Math.round((isCompleted ? 1 : progress.progressRatio) * 100)
                         )}%`,
                       },
                     ]}
                   />
                 </View>
-                <Text style={[styles.unitProgNum, TABULAR_NUMS]} numberOfLines={1}>
-                  {isCompleted ? '✓ 完成' : `${progress.completedSets}/${progress.totalSets}`}
-                </Text>
+
+                {isCompleted ? (
+                  <View style={styles.heroDonePill}>
+                    <Ionicons name="checkmark" size={13} color={COLORS.obsidian} />
+                    <Text style={styles.heroDoneText}>已打卡</Text>
+                  </View>
+                ) : (
+                  <Text style={[styles.heroProgNum, TABULAR_NUMS]} numberOfLines={1}>
+                    {progress.completedSets}/{progress.totalSets}
+                  </Text>
+                )}
+              </View>
+            ) : (
+              <View style={styles.restStatusBadge}>
+                <Ionicons name="moon" size={13} color="#CBD5E1" />
+                <Text style={styles.restStatusText}>休息恢复中</Text>
               </View>
             )}
           </View>
 
           <View style={styles.mascotSlot}>
-            <SparkyMascot mood={sparkyMood} size={74} onVibrantBg />
+            <SparkyMascot mood={sparkyMood} size={78} onVibrantBg />
           </View>
         </View>
 
-        {/* 3 Chunky Duolingo Tactile Colored Pill Action Buttons */}
+        {/* 3 WCAG-AA High-Contrast Tactile Action Pills */}
         <View style={styles.actionPillsRow}>
           <Pressable
             onPress={() => setSwapOpen(true)}
             style={({ pressed }) => [
-              styles.duoPillBtn,
-              styles.duoPillBlue,
-              pressed && styles.pressedDown,
+              styles.pillBtn,
+              styles.pillBlue,
+              pressed && styles.pressedFade,
             ]}
+            accessibilityRole="button"
+            accessibilityLabel="换一套训练"
           >
-            <Ionicons name="swap-horizontal" size={16} color={COLORS.white} />
-            <Text style={styles.duoPillWhiteText}>换一套</Text>
+            <Ionicons name="swap-horizontal" size={ICON_SIZE.sm} color={COLORS.white} />
+            <Text style={styles.pillWhiteText}>换一套</Text>
           </Pressable>
 
           <Pressable
             onPress={() => setPickerOpen(true)}
             style={({ pressed }) => [
-              styles.duoPillBtn,
-              styles.duoPillPurple,
-              pressed && styles.pressedDown,
+              styles.pillBtn,
+              styles.pillPurple,
+              pressed && styles.pressedFade,
             ]}
+            accessibilityRole="button"
+            accessibilityLabel="添加动作"
           >
-            <Ionicons name="add-circle" size={16} color={COLORS.white} />
-            <Text style={styles.duoPillWhiteText}>加动作</Text>
+            <Ionicons name="add-circle" size={ICON_SIZE.sm} color={COLORS.white} />
+            <Text style={styles.pillWhiteText}>加动作</Text>
           </Pressable>
 
           <Pressable
             onPress={() => setTodayRestDay(!isRest)}
             style={({ pressed }) => [
-              styles.duoPillBtn,
-              isRest ? styles.duoPillGreen : styles.duoPillLight,
-              pressed && styles.pressedDown,
+              styles.pillBtn,
+              isRest ? styles.pillGreen : styles.pillLight,
+              pressed && styles.pressedFade,
             ]}
+            accessibilityRole="button"
+            accessibilityLabel={isRest ? '切换为训练日' : '设为今日休息日'}
           >
             <Ionicons
-              name={isRest ? 'flash' : 'moon'}
-              size={15}
-              color={isRest ? COLORS.white : COLORS.slateMid}
+              name={isRest ? 'flash' : 'moon-outline'}
+              size={ICON_SIZE.sm}
+              color={isRest ? COLORS.obsidian : COLORS.inkStrong}
             />
-            <Text style={isRest ? styles.duoPillWhiteText : styles.duoPillDarkText}>
-              {isRest ? '去训练' : '休息日'}
-            </Text>
+            <Text style={styles.pillDarkText}>{isRest ? '去训练' : '休息日'}</Text>
           </Pressable>
         </View>
 
-        {/* Duolingo Daily Quests 3-Card Row */}
+        {/* Daily Quests 3-Card Strip (Zero Emojis, Crisp Vector Icons) */}
         {!isRest && (
           <View style={styles.questsSection}>
-            <View style={styles.questsHeader}>
-              <Text style={styles.sectionTitle}>⚡ 今日任务</Text>
-              <View style={styles.questSumPill}>
-                <Text style={[styles.questSumText, TABULAR_NUMS]}>
+            <View style={styles.sectionHeadRow}>
+              <View style={styles.sectionTitleGroup}>
+                <View style={styles.sectionIconDot}>
+                  <Ionicons name="flash" size={13} color={COLORS.primaryDark} />
+                </View>
+                <Text style={styles.sectionTitle}>今日任务</Text>
+              </View>
+
+              <View style={styles.questCountChip}>
+                <Text style={[styles.questCountText, TABULAR_NUMS]}>
                   {dailyQuests.completedCount}/{dailyQuests.totalCount}
                 </Text>
               </View>
@@ -238,8 +296,8 @@ export default function TodayScreen() {
                     <View style={styles.questTop}>
                       <View
                         style={[
-                          styles.questIconCircle,
-                          q.completed && styles.questIconCircleDone,
+                          styles.questIconBox,
+                          q.completed && styles.questIconBoxDone,
                         ]}
                       >
                         <Ionicons
@@ -274,30 +332,67 @@ export default function TodayScreen() {
           </View>
         )}
 
+        {/* Workout Section Header */}
+        {!isRest && todayLog.exercises.length > 0 && (
+          <View style={styles.sectionHeadRow}>
+            <View style={styles.sectionTitleGroup}>
+              <View style={[styles.sectionIconDot, { backgroundColor: COLORS.blueSoft }]}>
+                <Ionicons name="barbell" size={13} color={COLORS.blueDark} />
+              </View>
+              <Text style={styles.sectionTitle}>训练清单</Text>
+            </View>
+            <Text style={[styles.volumeSummary, TABULAR_NUMS]}>
+              {progress.totalVolumeKg > 0
+                ? `${Math.round(progress.totalVolumeKg)} KG`
+                : `${todayLog.exercises.length} 项`}
+            </Text>
+          </View>
+        )}
+
         {/* Rest / Empty / Active Workout Cards */}
         {isRest ? (
           <View style={styles.emptyCard}>
             <SparkyMascot mood="rest" size={88} />
-            <Text style={styles.emptyTitle}>休息充电中</Text>
+            <Text style={styles.emptyTitle}>今日休息恢复</Text>
             <View style={styles.emptyBtnRow}>
-              <Pressable onPress={() => setSwapOpen(true)} style={styles.duoOutlineBtn}>
-                <Text style={styles.duoOutlineText}>换模板</Text>
+              <Pressable
+                onPress={() => setSwapOpen(true)}
+                style={({ pressed }) => [styles.outlineBtn, pressed && styles.pressedFade]}
+                accessibilityRole="button"
+                accessibilityLabel="换模板"
+              >
+                <Text style={styles.outlineBtnText}>换模板</Text>
               </Pressable>
-              <Pressable onPress={() => setPickerOpen(true)} style={styles.duoBlueBtn}>
-                <Text style={styles.duoBlueText}>选动作</Text>
+              <Pressable
+                onPress={() => setPickerOpen(true)}
+                style={({ pressed }) => [styles.solidBlueBtn, pressed && styles.pressedFade]}
+                accessibilityRole="button"
+                accessibilityLabel="选动作"
+              >
+                <Text style={styles.solidWhiteText}>选动作</Text>
               </Pressable>
             </View>
           </View>
         ) : todayLog.exercises.length === 0 ? (
           <View style={styles.emptyCard}>
             <SparkyMascot mood="ready" size={88} />
-            <Text style={styles.emptyTitle}>挑点动作开练</Text>
+            <Text style={styles.emptyTitle}>选择今日动作</Text>
             <View style={styles.emptyBtnRow}>
-              <Pressable onPress={() => setSwapOpen(true)} style={styles.duoOutlineBtn}>
-                <Text style={styles.duoOutlineText}>选模板</Text>
+              <Pressable
+                onPress={() => setSwapOpen(true)}
+                style={({ pressed }) => [styles.outlineBtn, pressed && styles.pressedFade]}
+                accessibilityRole="button"
+                accessibilityLabel="选模板"
+              >
+                <Text style={styles.outlineBtnText}>选模板</Text>
               </Pressable>
-              <Pressable onPress={() => setPickerOpen(true)} style={styles.duoBlueBtn}>
-                <Text style={styles.duoBlueText}>+ 选动作</Text>
+              <Pressable
+                onPress={() => setPickerOpen(true)}
+                style={({ pressed }) => [styles.solidBlueBtn, pressed && styles.pressedFade]}
+                accessibilityRole="button"
+                accessibilityLabel="挑选动作"
+              >
+                <Text style={styles.solidWhiteText}>挑选动作</Text>
               </Pressable>
             </View>
           </View>
@@ -319,33 +414,37 @@ export default function TodayScreen() {
 
             <Pressable
               onPress={() => setPickerOpen(true)}
-              style={({ pressed }) => [styles.addMoreCard, pressed && { opacity: 0.78 }]}
+              style={({ pressed }) => [styles.addMoreCard, pressed && styles.pressedFade]}
+              accessibilityRole="button"
+              accessibilityLabel="继续添加动作"
             >
-              <Ionicons name="add-circle" size={18} color={COLORS.blueDark} />
+              <Ionicons name="add-circle-outline" size={18} color={COLORS.blueDark} />
               <Text style={styles.addMoreText}>添加动作</Text>
             </Pressable>
           </View>
         )}
       </ScrollView>
 
-      {/* Clean 1-Line Chunky Duo 3D Check-in Button */}
+      {/* Pro Max AAA High-Contrast Floating CTA (#F97316 / #22C55E with #0F172A Ink) */}
       {!isRest && (
         <View style={styles.bottomDock} pointerEvents="box-none">
           <Pressable
             onPress={completeTodayCheckIn}
             style={({ pressed }) => [
-              styles.duoCtaBtn,
-              isCompleted || allSetsDone ? styles.duoCtaGreen : styles.duoCtaOrange,
-              pressed && styles.duoCtaPressed,
+              styles.ctaBtn,
+              isCompleted || allSetsDone ? styles.ctaGreen : styles.ctaOrange,
+              pressed && styles.pressedFade,
             ]}
+            accessibilityRole="button"
+            accessibilityLabel={isCompleted ? '查看今日打卡战报' : '完成今日打卡'}
           >
             <Ionicons
               name={isCompleted ? 'checkmark-circle' : 'flame'}
               size={22}
-              color={COLORS.white}
+              color={COLORS.obsidian}
             />
-            <Text style={styles.duoCtaText}>
-              {isCompleted ? '今日已打卡 ✓' : '完成今日打卡'}
+            <Text style={styles.ctaText}>
+              {isCompleted ? '今日已打卡 · 查看战报' : '完成今日打卡'}
             </Text>
             {!isCompleted && progress.totalSets > 0 && (
               <View style={styles.ctaBadge}>
@@ -400,6 +499,19 @@ export default function TodayScreen() {
   );
 }
 
+const ctaElevation: ViewStyle =
+  Platform.OS === 'web'
+    ? ({
+        boxShadow: '0 10px 24px rgba(15, 23, 42, 0.16)',
+      } as ViewStyle)
+    : {
+        shadowColor: '#0F172A',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.18,
+        shadowRadius: 12,
+        elevation: 6,
+      };
+
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
@@ -415,197 +527,246 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingTop: 10,
-    paddingBottom: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     backgroundColor: COLORS.white,
-    borderBottomWidth: 2,
+    borderBottomWidth: 1.5,
     borderBottomColor: COLORS.border,
   },
   hudLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 8,
   },
   hudChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 9,
+    paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
-    borderWidth: 1.5,
+    borderWidth: 1.2,
   },
   hudValue: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '700',
   },
   hudDate: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
     color: COLORS.inkSecondary,
   },
   scrollContent: {
-    paddingHorizontal: 14,
-    paddingTop: 12,
-    paddingBottom: 94,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 96,
   },
-  unitBanner: {
+  heroBlock: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    borderRadius: 22,
+    backgroundColor: COLORS.obsidian,
+    borderRadius: 24,
     borderBottomWidth: 5,
-    paddingVertical: 14,
-    paddingHorizontal: 15,
-    marginBottom: 12,
+    paddingVertical: 16,
+    paddingHorizontal: 16,
+    marginBottom: 14,
   },
-  unitLeft: {
+  heroLeft: {
     flex: 1,
     minWidth: 0,
   },
   mascotSlot: {
-    width: 74,
-    height: 74,
+    width: 78,
+    height: 78,
     flexShrink: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  unitTagRow: {
+  heroTagRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginBottom: 5,
+    gap: 8,
+    marginBottom: 6,
   },
-  unitPlanPill: {
-    backgroundColor: 'rgba(255,255,255,0.22)',
+  planPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: COLORS.obsidianLight,
+    borderWidth: 1,
+    borderColor: COLORS.obsidianBorder,
     paddingHorizontal: 9,
     paddingVertical: 3,
     borderRadius: 999,
-    maxWidth: 168,
+    maxWidth: 170,
   },
-  unitPlanText: {
+  planPillText: {
     fontSize: 11,
-    fontWeight: '700',
-    color: COLORS.white,
+    fontWeight: '600',
+    color: '#E2E8F0',
   },
   resetPill: {
-    backgroundColor: 'rgba(0,0,0,0.16)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: COLORS.obsidianBorder,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 999,
   },
   resetPillText: {
     fontSize: 11,
-    fontWeight: '800',
-    color: COLORS.white,
+    fontWeight: '600',
+    color: '#F8FAFC',
   },
-  unitTitle: {
-    fontSize: 19,
+  heroTitle: {
+    fontSize: 21,
     fontWeight: '700',
     color: COLORS.white,
-    letterSpacing: -0.2,
+    letterSpacing: 0.1,
   },
-  unitProgWrap: {
+  heroProgRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginTop: 10,
+    gap: 10,
+    marginTop: 12,
   },
-  unitProgTrack: {
+  heroProgTrack: {
     flex: 1,
     minWidth: 48,
     height: 10,
     borderRadius: 999,
-    backgroundColor: 'rgba(0,0,0,0.18)',
+    backgroundColor: COLORS.obsidianLight,
     overflow: 'hidden',
   },
-  unitProgFill: {
+  heroProgFill: {
     height: '100%',
     borderRadius: 999,
-    backgroundColor: '#FFE27A',
   },
-  unitProgNum: {
-    fontSize: 12,
+  heroProgNum: {
+    fontSize: 16,
     fontWeight: '700',
     color: COLORS.white,
     flexShrink: 0,
   },
+  heroDonePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: COLORS.duoGreen,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+    flexShrink: 0,
+  },
+  heroDoneText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.obsidian,
+  },
+  restStatusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 10,
+  },
+  restStatusText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#CBD5E1',
+  },
   actionPillsRow: {
     flexDirection: 'row',
-    gap: 9,
-    marginBottom: 14,
+    gap: 8,
+    marginBottom: 16,
   },
-  duoPillBtn: {
+  pillBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
-    height: 44,
-    borderRadius: 15,
-    borderBottomWidth: 4,
+    gap: 6,
+    minHeight: 44,
+    borderRadius: 14,
+    borderBottomWidth: 3.5,
   },
-  duoPillBlue: {
-    backgroundColor: COLORS.blue,
-    borderBottomColor: COLORS.blueDark,
+  pillBlue: {
+    backgroundColor: COLORS.blueDark,
+    borderBottomColor: '#075985',
   },
-  duoPillPurple: {
-    backgroundColor: COLORS.purpleDark,
-    borderBottomColor: '#8241C4',
+  pillPurple: {
+    backgroundColor: COLORS.purple,
+    borderBottomColor: COLORS.purpleDark,
   },
-  duoPillGreen: {
+  pillGreen: {
     backgroundColor: COLORS.duoGreen,
     borderBottomColor: COLORS.duoGreenDark,
   },
-  duoPillLight: {
+  pillLight: {
     backgroundColor: COLORS.white,
-    borderWidth: 2,
-    borderColor: COLORS.border,
-    borderBottomWidth: 4,
-    borderBottomColor: COLORS.borderStrong,
+    borderWidth: 1.5,
+    borderColor: COLORS.borderStrong,
+    borderBottomWidth: 3.5,
+    borderBottomColor: '#94A3B8',
   },
-  duoPillWhiteText: {
+  pillWhiteText: {
     fontSize: 13,
     fontWeight: '700',
     color: COLORS.white,
   },
-  duoPillDarkText: {
+  pillDarkText: {
     fontSize: 13,
     fontWeight: '700',
     color: COLORS.inkStrong,
   },
-  pressedDown: {
-    transform: [{ translateY: 2 }],
-    borderBottomWidth: 2,
+  pressedFade: {
+    opacity: 0.84,
   },
   questsSection: {
-    marginBottom: 14,
+    marginBottom: 16,
   },
-  questsHeader: {
+  sectionHeadRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
-    paddingHorizontal: 2,
+    marginBottom: 10,
+  },
+  sectionTitleGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  sectionIconDot: {
+    width: 24,
+    height: 24,
+    borderRadius: 8,
+    backgroundColor: COLORS.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   sectionTitle: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
     color: COLORS.inkStrong,
   },
-  questSumPill: {
+  questCountChip: {
     backgroundColor: COLORS.goldSoft,
+    borderWidth: 1,
+    borderColor: COLORS.goldBorder,
     paddingHorizontal: 9,
     paddingVertical: 2,
     borderRadius: 999,
-    borderWidth: 1.5,
-    borderColor: COLORS.goldBorder,
   },
-  questSumText: {
-    fontSize: 11,
+  questCountText: {
+    fontSize: 13,
     fontWeight: '700',
     color: COLORS.goldDark,
+  },
+  volumeSummary: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.inkSecondary,
   },
   questsRow: {
     flexDirection: 'row',
@@ -615,32 +776,32 @@ const styles = StyleSheet.create({
     ...DUO_CARD,
     flex: 1,
     borderRadius: 16,
-    padding: 10,
+    padding: 11,
   },
   questCardDone: {
     borderColor: COLORS.duoGreenBorder,
-    borderBottomColor: COLORS.duoGreen,
-    backgroundColor: '#F9FFF3',
+    borderBottomColor: COLORS.duoGreenDark,
+    backgroundColor: '#F7FEF9',
   },
   questTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    marginBottom: 7,
   },
-  questIconCircle: {
-    width: 24,
-    height: 24,
+  questIconBox: {
+    width: 26,
+    height: 26,
     borderRadius: 8,
     backgroundColor: COLORS.goldSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  questIconCircleDone: {
-    backgroundColor: COLORS.duoGreen,
+  questIconBoxDone: {
+    backgroundColor: COLORS.duoGreenDark,
   },
   questXp: {
-    fontSize: 11,
+    fontSize: 14,
     fontWeight: '700',
     color: COLORS.goldDark,
   },
@@ -648,34 +809,34 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: COLORS.inkStrong,
-    marginBottom: 6,
+    marginBottom: 7,
   },
   questTrack: {
     height: 6,
     borderRadius: 999,
     backgroundColor: COLORS.surfaceMuted,
     overflow: 'hidden',
-    marginBottom: 3,
+    marginBottom: 4,
   },
   questFill: {
     height: '100%',
     borderRadius: 999,
-    backgroundColor: COLORS.gold,
+    backgroundColor: COLORS.primary,
   },
   questFillDone: {
-    backgroundColor: COLORS.duoGreen,
+    backgroundColor: COLORS.duoGreenDark,
   },
   questFrac: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: COLORS.inkMuted,
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.inkSecondary,
     textAlign: 'right',
   },
   emptyCard: {
     ...DUO_CARD,
-    padding: 22,
+    padding: 24,
     alignItems: 'center',
-    gap: 12,
+    gap: 14,
   },
   emptyTitle: {
     fontSize: 18,
@@ -687,32 +848,33 @@ const styles = StyleSheet.create({
     gap: 10,
     width: '100%',
   },
-  duoOutlineBtn: {
+  outlineBtn: {
     flex: 1,
+    minHeight: 44,
     backgroundColor: COLORS.white,
     borderRadius: 14,
-    paddingVertical: 11,
     alignItems: 'center',
-    borderWidth: 2,
-    borderColor: COLORS.border,
-    borderBottomWidth: 4,
-    borderBottomColor: COLORS.borderStrong,
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: COLORS.borderStrong,
+    borderBottomWidth: 3.5,
   },
-  duoOutlineText: {
+  outlineBtnText: {
     fontSize: 14,
     fontWeight: '700',
     color: COLORS.inkStrong,
   },
-  duoBlueBtn: {
+  solidBlueBtn: {
     flex: 1,
-    backgroundColor: COLORS.blue,
+    minHeight: 44,
+    backgroundColor: COLORS.blueDark,
     borderRadius: 14,
-    paddingVertical: 11,
     alignItems: 'center',
-    borderBottomWidth: 4,
-    borderBottomColor: COLORS.blueDark,
+    justifyContent: 'center',
+    borderBottomWidth: 3.5,
+    borderBottomColor: '#075985',
   },
-  duoBlueText: {
+  solidWhiteText: {
     fontSize: 14,
     fontWeight: '700',
     color: COLORS.white,
@@ -722,9 +884,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 12,
+    minHeight: 48,
     borderRadius: 16,
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderStyle: 'dashed',
     borderColor: COLORS.blueBorder,
     backgroundColor: COLORS.blueSoft,
@@ -736,46 +898,43 @@ const styles = StyleSheet.create({
   },
   bottomDock: {
     position: 'absolute',
-    left: 14,
-    right: 14,
+    left: 16,
+    right: 16,
     bottom: 12,
   },
-  duoCtaBtn: {
+  ctaBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
+    minHeight: 52,
     borderRadius: 18,
-    paddingVertical: 14,
     paddingHorizontal: 18,
-    borderBottomWidth: 5,
+    borderBottomWidth: 4,
+    ...ctaElevation,
   },
-  duoCtaGreen: {
-    backgroundColor: COLORS.duoGreen,
-    borderBottomColor: COLORS.duoGreenDark,
-  },
-  duoCtaOrange: {
+  ctaOrange: {
     backgroundColor: COLORS.primary,
     borderBottomColor: COLORS.primaryDark,
   },
-  duoCtaPressed: {
-    transform: [{ translateY: 2 }],
-    borderBottomWidth: 2,
+  ctaGreen: {
+    backgroundColor: COLORS.duoGreen,
+    borderBottomColor: COLORS.duoGreenDark,
   },
-  duoCtaText: {
-    color: COLORS.white,
+  ctaText: {
+    color: COLORS.obsidian,
     fontSize: 16,
     fontWeight: '700',
   },
   ctaBadge: {
-    backgroundColor: 'rgba(255,255,255,0.24)',
-    paddingHorizontal: 8,
+    backgroundColor: 'rgba(15, 23, 42, 0.14)',
+    paddingHorizontal: 9,
     paddingVertical: 2,
     borderRadius: 999,
   },
   ctaBadgeText: {
-    color: COLORS.white,
-    fontSize: 12,
+    color: COLORS.obsidian,
+    fontSize: 14,
     fontWeight: '700',
   },
 });

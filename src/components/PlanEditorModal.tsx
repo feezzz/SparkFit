@@ -324,9 +324,10 @@ export function PlanEditorModal({
                       return (
                         <View key={`${item.exerciseId}_${idx}`} style={styles.planExRow}>
                           <View style={{ flex: 1 }}>
-                            <Text style={styles.planExName}>
-                              {cat.emoji} {ex.name}
-                            </Text>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 6 }}>
+                              <Ionicons name={cat.iconName} size={13} color={cat.darkColor} />
+                              <Text style={[styles.planExName, { marginBottom: 0 }]}>{ex.name}</Text>
+                            </View>
                             <View style={styles.miniInputsRow}>
                               <Text style={styles.miniLabel}>组数</Text>
                               <TextInput

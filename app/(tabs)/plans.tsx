@@ -15,6 +15,8 @@ import { useFitness } from '../../src/store/FitnessContext';
 import {
   COLORS,
   DUO_CARD,
+  HERO_BLOCK_SHADOW,
+  HIT_SLOP_SM,
   TABULAR_NUMS,
   WEEKDAY_LABELS,
   WEEKDAY_SHORT,
@@ -69,12 +71,13 @@ export default function PlansScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      {/* Ultra-clean Top Header */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>计划</Text>
         <Pressable
           onPress={handleOpenCreate}
-          style={({ pressed }) => [styles.createBtn, pressed && styles.btnPressed]}
+          style={({ pressed }) => [styles.createBtn, pressed && { opacity: 0.84 }]}
+          accessibilityRole="button"
+          accessibilityLabel="新建健身计划"
         >
           <Ionicons name="add" size={18} color={COLORS.white} />
           <Text style={styles.createBtnText}>新建</Text>
@@ -82,15 +85,21 @@ export default function PlansScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {/* Chunky Duo Blue Active Plan Banner Card */}
-        <View style={styles.activeCard}>
+        {/* High-Contrast Obsidian Active Plan Stage */}
+        <View style={[styles.activeCard, HERO_BLOCK_SHADOW]}>
           <View style={styles.activeTopRow}>
             <View style={styles.activeTag}>
-              <Ionicons name="flash" size={12} color={COLORS.gold} />
+              <Ionicons name="flash" size={12} color={COLORS.primary} />
               <Text style={styles.activeTagText}>当前课表</Text>
             </View>
             {activePlan && (
-              <Pressable onPress={() => setActivePlan(null)} style={styles.freeSwitchBtn}>
+              <Pressable
+                onPress={() => setActivePlan(null)}
+                style={({ pressed }) => [styles.freeSwitchBtn, pressed && { opacity: 0.78 }]}
+                hitSlop={HIT_SLOP_SM}
+                accessibilityRole="button"
+                accessibilityLabel="切换到自由训练模式"
+              >
                 <Text style={styles.freeSwitchText}>自由模式</Text>
               </Pressable>
             )}
@@ -100,7 +109,6 @@ export default function PlansScreen() {
             <>
               <Text style={styles.activeTitle}>{activePlan.name}</Text>
 
-              {/* Visual 7-Day / Cycle Tile Strip */}
               <View style={styles.tileStrip}>
                 {activePlan.days.map((day, idx) => {
                   const isCycleNext =
@@ -119,11 +127,25 @@ export default function PlansScreen() {
                         isCycleNext && styles.dayTileHighlight,
                       ]}
                     >
-                      <Text style={styles.dayTileTop}>{short}</Text>
+                      <Text
+                        style={[
+                          styles.dayTileTop,
+                          TABULAR_NUMS,
+                          isCycleNext && { color: COLORS.obsidian },
+                        ]}
+                      >
+                        {short}
+                      </Text>
                       <Ionicons
-                        name={day.isRestDay ? 'moon' : 'flame'}
+                        name={day.isRestDay ? 'moon-outline' : 'flame'}
                         size={14}
-                        color={day.isRestDay ? 'rgba(255,255,255,0.65)' : '#FFE27A'}
+                        color={
+                          isCycleNext
+                            ? COLORS.obsidian
+                            : day.isRestDay
+                              ? '#94A3B8'
+                              : COLORS.primary
+                        }
                       />
                     </View>
                   );
@@ -156,6 +178,9 @@ export default function PlansScreen() {
               <Pressable
                 onPress={() => setExpandedPlanId(isExpanded ? null : plan.id)}
                 style={styles.planTopRow}
+                accessibilityRole="button"
+                accessibilityLabel={`${plan.name}，${isExpanded ? '收起' : '展开'}日程`}
+                accessibilityState={{ expanded: isExpanded }}
               >
                 <View
                   style={[
@@ -171,23 +196,21 @@ export default function PlansScreen() {
                 >
                   <Ionicons
                     name={plan.mode === 'weekly' ? 'calendar' : 'repeat'}
-                    size={22}
+                    size={21}
                     color={
                       isCurrent
                         ? COLORS.duoGreenDark
                         : plan.isPreset
                           ? COLORS.blueDark
-                          : COLORS.purpleDark
+                          : COLORS.purple
                     }
                   />
                 </View>
 
                 <View style={{ flex: 1 }}>
-                  <View style={styles.nameRow}>
-                    <Text style={styles.planName} numberOfLines={1}>
-                      {plan.name}
-                    </Text>
-                  </View>
+                  <Text style={styles.planName} numberOfLines={1}>
+                    {plan.name}
+                  </Text>
                   <View style={styles.metaChipsRow}>
                     <View style={styles.modeChip}>
                       <Text style={styles.modeChipText}>
@@ -195,13 +218,13 @@ export default function PlansScreen() {
                       </Text>
                     </View>
                     <View style={[styles.modeChip, { backgroundColor: COLORS.primarySoft }]}>
-                      <Text style={[styles.modeChipText, { color: COLORS.primaryDark }]}>
+                      <Text style={[styles.modeChipText, TABULAR_NUMS, { color: COLORS.primaryDark }]}>
                         {trainDays} 练
                       </Text>
                     </View>
                     {!plan.isPreset && (
                       <View style={[styles.modeChip, { backgroundColor: COLORS.purpleSoft }]}>
-                        <Text style={[styles.modeChipText, { color: COLORS.purpleDark }]}>自建</Text>
+                        <Text style={[styles.modeChipText, { color: COLORS.purple }]}>自建</Text>
                       </View>
                     )}
                   </View>
@@ -210,11 +233,11 @@ export default function PlansScreen() {
                 <Ionicons
                   name={isExpanded ? 'chevron-up' : 'chevron-down'}
                   size={18}
-                  color={COLORS.inkMuted}
+                  color={COLORS.inkSecondary}
                 />
               </Pressable>
 
-              {/* Compact Visual Rhythm Row */}
+              {/* Visual Rhythm Row */}
               <View style={styles.rhythmDotsRow}>
                 {plan.days.map((d, idx) => (
                   <View
@@ -224,6 +247,7 @@ export default function PlansScreen() {
                     <Text
                       style={[
                         styles.dotText,
+                        TABULAR_NUMS,
                         d.isRestDay ? styles.dotTextRest : styles.dotTextTrain,
                       ]}
                     >
@@ -235,7 +259,7 @@ export default function PlansScreen() {
                 ))}
               </View>
 
-              {/* Expanded Details (Only shown on tap) */}
+              {/* Expanded Details (Zero Emojis) */}
               {isExpanded && (
                 <View style={styles.scheduleList}>
                   {plan.days.map((day) => {
@@ -251,15 +275,23 @@ export default function PlansScreen() {
                       <View key={day.id} style={styles.dayRow}>
                         <View style={[styles.dayBadge, day.isRestDay && styles.dayBadgeRest]}>
                           <Text
-                            style={[styles.dayBadgeText, day.isRestDay && { color: COLORS.inkMuted }]}
+                            style={[
+                              styles.dayBadgeText,
+                              day.isRestDay && { color: COLORS.inkSecondary },
+                            ]}
                           >
                             {label}
                           </Text>
                         </View>
                         <View style={{ flex: 1 }}>
-                          <Text style={styles.dayTitle}>
-                            {day.isRestDay ? '🌙 休息' : day.title}
-                          </Text>
+                          <View style={styles.dayTitleRow}>
+                            {day.isRestDay && (
+                              <Ionicons name="moon-outline" size={13} color={COLORS.inkSecondary} />
+                            )}
+                            <Text style={styles.dayTitle}>
+                              {day.isRestDay ? '休息恢复' : day.title}
+                            </Text>
+                          </View>
                           {!day.isRestDay && names ? (
                             <Text style={styles.dayExText} numberOfLines={1}>
                               {names}
@@ -272,7 +304,7 @@ export default function PlansScreen() {
                 </View>
               )}
 
-              {/* Chunky Tactile Action Row */}
+              {/* High-Contrast Tactile Action Row */}
               <View style={styles.actionsRow}>
                 {isCurrent ? (
                   <View style={styles.activePillBtn}>
@@ -282,7 +314,9 @@ export default function PlansScreen() {
                 ) : (
                   <Pressable
                     onPress={() => setActivePlan(plan.id)}
-                    style={({ pressed }) => [styles.useBtn, pressed && styles.btnPressed]}
+                    style={({ pressed }) => [styles.useBtn, pressed && { opacity: 0.84 }]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`启用${plan.name}`}
                   >
                     <Text style={styles.useBtnText}>启用计划</Text>
                   </Pressable>
@@ -290,16 +324,20 @@ export default function PlansScreen() {
 
                 <Pressable
                   onPress={() => handleOpenEdit(plan)}
-                  style={({ pressed }) => [styles.editBtn, pressed && { opacity: 0.75 }]}
+                  style={({ pressed }) => [styles.editBtn, pressed && { opacity: 0.78 }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${plan.isPreset ? '复制' : '编辑'}${plan.name}`}
                 >
-                  <Ionicons name="create-outline" size={16} color={COLORS.ink} />
+                  <Ionicons name="create-outline" size={16} color={COLORS.inkStrong} />
                   <Text style={styles.editBtnText}>{plan.isPreset ? '复制' : '编辑'}</Text>
                 </Pressable>
 
                 {!plan.isPreset && (
                   <Pressable
                     onPress={() => handleDeletePlan(plan)}
-                    style={styles.delBtn}
+                    style={({ pressed }) => [styles.delBtn, pressed && { opacity: 0.78 }]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`删除${plan.name}`}
                   >
                     <Ionicons name="trash-outline" size={16} color={COLORS.danger} />
                   </Pressable>
@@ -339,7 +377,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingTop: 12,
-    paddingBottom: 10,
+    paddingBottom: 12,
   },
   headerTitle: {
     fontSize: 24,
@@ -349,17 +387,13 @@ const styles = StyleSheet.create({
   createBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    backgroundColor: COLORS.blue,
+    gap: 4,
+    minHeight: 40,
+    backgroundColor: COLORS.blueDark,
     paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 14,
-    borderBottomWidth: 4,
-    borderBottomColor: COLORS.blueDark,
-  },
-  btnPressed: {
-    transform: [{ translateY: 2 }],
-    borderBottomWidth: 2,
+    borderRadius: 12,
+    borderBottomWidth: 3.5,
+    borderBottomColor: '#075985',
   },
   createBtnText: {
     color: COLORS.white,
@@ -367,14 +401,14 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   content: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingBottom: 32,
   },
   activeCard: {
-    backgroundColor: COLORS.blue,
-    borderRadius: 22,
+    backgroundColor: COLORS.obsidian,
+    borderRadius: 24,
     borderBottomWidth: 5,
-    borderBottomColor: COLORS.blueDark,
+    borderBottomColor: COLORS.primary,
     padding: 16,
     marginBottom: 18,
   },
@@ -382,13 +416,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    marginBottom: 10,
   },
   activeTag: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: COLORS.obsidianLight,
+    borderWidth: 1,
+    borderColor: COLORS.obsidianBorder,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
@@ -396,18 +432,20 @@ const styles = StyleSheet.create({
   activeTagText: {
     fontSize: 11,
     fontWeight: '700',
-    color: COLORS.white,
+    color: '#F8FAFC',
   },
   freeSwitchBtn: {
-    backgroundColor: 'rgba(0,0,0,0.14)',
+    backgroundColor: COLORS.obsidianLight,
+    borderWidth: 1,
+    borderColor: COLORS.obsidianBorder,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
   },
   freeSwitchText: {
     fontSize: 11,
-    fontWeight: '800',
-    color: COLORS.white,
+    fontWeight: '600',
+    color: '#CBD5E1',
   },
   activeTitle: {
     fontSize: 21,
@@ -420,15 +458,15 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   freeBadge: {
-    backgroundColor: 'rgba(255,255,255,0.24)',
+    backgroundColor: COLORS.obsidianLight,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 10,
   },
   freeBadgeText: {
     fontSize: 12,
-    fontWeight: '800',
-    color: COLORS.white,
+    fontWeight: '600',
+    color: '#E2E8F0',
   },
   tileStrip: {
     flexDirection: 'row',
@@ -437,33 +475,35 @@ const styles = StyleSheet.create({
   },
   dayTile: {
     flex: 1,
-    borderRadius: 13,
+    borderRadius: 12,
     paddingVertical: 8,
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
   },
   dayTileTrain: {
-    backgroundColor: 'rgba(255,255,255,0.22)',
+    backgroundColor: COLORS.obsidianLight,
+    borderWidth: 1,
+    borderColor: COLORS.obsidianBorder,
   },
   dayTileRest: {
-    backgroundColor: 'rgba(0,0,0,0.12)',
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
   },
   dayTileHighlight: {
     backgroundColor: COLORS.primary,
-    borderWidth: 2,
-    borderColor: COLORS.white,
+    borderColor: COLORS.primaryLight,
   },
   dayTileTop: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
-    color: COLORS.white,
+    color: '#F8FAFC',
   },
   sectionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 10,
-    paddingHorizontal: 2,
   },
   sectionTitle: {
     fontSize: 15,
@@ -471,23 +511,23 @@ const styles = StyleSheet.create({
     color: COLORS.inkStrong,
   },
   sectionCount: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '700',
-    color: COLORS.inkMuted,
+    color: COLORS.inkSecondary,
   },
   planCard: {
     ...DUO_CARD,
     padding: 14,
-    marginBottom: 12,
+    marginBottom: 14,
   },
   planCardActive: {
     borderColor: COLORS.duoGreenBorder,
-    borderBottomColor: COLORS.duoGreen,
+    borderBottomColor: COLORS.duoGreenDark,
   },
   planTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 11,
+    gap: 12,
   },
   planIconBox: {
     width: 44,
@@ -495,11 +535,6 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  nameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
   },
   planName: {
     fontSize: 16,
@@ -513,20 +548,20 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   modeChip: {
-    backgroundColor: COLORS.bg,
+    backgroundColor: COLORS.cardSoft,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 8,
   },
   modeChipText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '600',
     color: COLORS.inkSecondary,
   },
   rhythmDotsRow: {
     flexDirection: 'row',
-    gap: 5,
-    marginTop: 11,
+    gap: 6,
+    marginTop: 12,
   },
   dotChip: {
     flex: 1,
@@ -538,10 +573,10 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primarySoft,
   },
   dotRest: {
-    backgroundColor: COLORS.bg,
+    backgroundColor: COLORS.cardSoft,
   },
   dotText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   dotTextTrain: {
@@ -553,71 +588,77 @@ const styles = StyleSheet.create({
   scheduleList: {
     marginTop: 12,
     paddingTop: 10,
-    borderTopWidth: 2,
-    borderTopColor: '#F2F2F2',
-    gap: 7,
+    borderTopWidth: 1.5,
+    borderTopColor: COLORS.border,
+    gap: 8,
   },
   dayRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 9,
+    gap: 10,
   },
   dayBadge: {
     backgroundColor: COLORS.blueSoft,
     borderRadius: 8,
-    paddingHorizontal: 7,
+    paddingHorizontal: 8,
     paddingVertical: 4,
-    minWidth: 42,
+    minWidth: 44,
     alignItems: 'center',
   },
   dayBadgeRest: {
-    backgroundColor: COLORS.bg,
+    backgroundColor: COLORS.cardSoft,
   },
   dayBadgeText: {
     fontSize: 11,
     fontWeight: '700',
     color: COLORS.blueDark,
   },
+  dayTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
   dayTitle: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
     color: COLORS.inkStrong,
   },
   dayExText: {
     fontSize: 11,
     color: COLORS.inkSecondary,
-    marginTop: 1,
+    marginTop: 2,
   },
   actionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginTop: 12,
+    marginTop: 14,
   },
   useBtn: {
     flex: 1,
+    minHeight: 42,
     backgroundColor: COLORS.duoGreen,
     borderRadius: 13,
-    paddingVertical: 9,
     alignItems: 'center',
-    borderBottomWidth: 4,
+    justifyContent: 'center',
+    borderBottomWidth: 3.5,
     borderBottomColor: COLORS.duoGreenDark,
   },
   useBtnText: {
-    color: COLORS.white,
+    color: COLORS.obsidian,
     fontSize: 13,
     fontWeight: '700',
   },
   activePillBtn: {
     flex: 1,
+    minHeight: 42,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
     backgroundColor: COLORS.duoGreenSoft,
     borderRadius: 13,
-    paddingVertical: 9,
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: COLORS.duoGreenBorder,
   },
   activePillBtnText: {
@@ -628,24 +669,24 @@ const styles = StyleSheet.create({
   editBtn: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 4,
+    minHeight: 42,
     backgroundColor: COLORS.white,
     borderRadius: 13,
-    paddingVertical: 9,
-    paddingHorizontal: 13,
-    borderWidth: 2,
-    borderColor: COLORS.border,
+    paddingHorizontal: 14,
+    borderWidth: 1.5,
+    borderColor: COLORS.borderStrong,
     borderBottomWidth: 3.5,
-    borderBottomColor: COLORS.borderStrong,
   },
   editBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: COLORS.ink,
+    color: COLORS.inkStrong,
   },
   delBtn: {
-    width: 38,
-    height: 38,
+    width: 42,
+    height: 42,
     borderRadius: 12,
     backgroundColor: COLORS.dangerSoft,
     alignItems: 'center',

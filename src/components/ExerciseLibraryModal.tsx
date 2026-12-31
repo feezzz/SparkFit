@@ -128,9 +128,16 @@ export function ExerciseLibraryModal({
                   active && { backgroundColor: cat.softBg, borderColor: cat.color },
                 ]}
               >
-                <Text style={[styles.chipText, active && { color: cat.color }]}>
-                  {cat.emoji} {cat.label}
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <Ionicons
+                    name={cat.iconName}
+                    size={13}
+                    color={active ? cat.darkColor : COLORS.inkSecondary}
+                  />
+                  <Text style={[styles.chipText, active && { color: cat.darkColor }]}>
+                    {cat.label}
+                  </Text>
+                </View>
               </Pressable>
             );
           })}
@@ -149,7 +156,7 @@ export function ExerciseLibraryModal({
             return (
               <View key={ex.id} style={styles.itemCard}>
                 <View style={[styles.catBadge, { backgroundColor: cat.softBg }]}>
-                  <Text style={styles.catEmoji}>{cat.emoji}</Text>
+                  <Ionicons name={cat.iconName} size={18} color={cat.darkColor} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <View style={styles.nameRow}>

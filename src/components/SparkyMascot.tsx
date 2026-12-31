@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef } from 'react';
-import { Animated, Easing, Platform, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Platform, View } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 export type SparkyMood = 'ready' | 'working' | 'celebrate' | 'rest';
@@ -174,20 +174,32 @@ export function SparkyMascot({
   useEffect(() => {
     floatAnim.setValue(0);
     if (!animated) return;
-    const timing = {
-      duration: celebrate ? 650 : 1400,
-      easing: Easing.inOut(Easing.sin),
-      useNativeDriver: Platform.OS !== 'web',
-      isInteraction: false,
+    let loop: Animated.CompositeAnimation | null = null;
+    let active = true;
+
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((reduced) => {
+        if (!active || reduced) return;
+        const timing = {
+          duration: celebrate ? 650 : 1400,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: Platform.OS !== 'web',
+          isInteraction: false,
+        };
+        loop = Animated.loop(
+          Animated.sequence([
+            Animated.timing(floatAnim, { ...timing, toValue: 1 }),
+            Animated.timing(floatAnim, { ...timing, toValue: 0 }),
+          ])
+        );
+        loop.start();
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+      loop?.stop();
     };
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(floatAnim, { ...timing, toValue: 1 }),
-        Animated.timing(floatAnim, { ...timing, toValue: 0 }),
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
   }, [animated, celebrate, floatAnim]);
 
   const translateY = floatAnim.interpolate({

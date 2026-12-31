@@ -148,9 +148,16 @@ export function ExerciseEditorModal({
                     active && { backgroundColor: cat.softBg, borderColor: cat.color },
                   ]}
                 >
-                  <Text style={[styles.catChipText, active && { color: cat.color }]}>
-                    {cat.emoji} {cat.label}
-                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    <Ionicons
+                      name={cat.iconName}
+                      size={13}
+                      color={active ? cat.darkColor : COLORS.inkSecondary}
+                    />
+                    <Text style={[styles.catChipText, active && { color: cat.darkColor }]}>
+                      {cat.label}
+                    </Text>
+                  </View>
                 </Pressable>
               );
             })}
