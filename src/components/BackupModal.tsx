@@ -12,6 +12,7 @@ import {
 import { getTodayDateString } from '../domain/dateUtils';
 import { COLORS, SHADOW_CARD } from '../theme/tokens';
 import { exportJsonBackupFile, pickJsonBackupFile } from '../utils/backupIO';
+import { ResponsiveModalSheet } from './ResponsiveShell';
 
 interface BackupModalProps {
   visible: boolean;
@@ -70,8 +71,9 @@ export function BackupModal({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <View style={styles.container}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <ResponsiveModalSheet>
+        <View style={styles.container}>
         <View style={styles.header}>
           <Pressable onPress={onClose} style={styles.closeBtn}>
             <Ionicons name="close" size={22} color={COLORS.ink} />
@@ -172,6 +174,7 @@ export function BackupModal({
           )}
         </ScrollView>
       </View>
+      </ResponsiveModalSheet>
     </Modal>
   );
 }

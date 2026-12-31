@@ -12,6 +12,7 @@ import {
 import { formatDurationLabel } from '../domain/dateUtils';
 import { CATEGORY_LIST, CATEGORY_MAP, COLORS } from '../theme/tokens';
 import type { Exercise, ExerciseCategory } from '../types/fitness';
+import { ResponsiveModalSheet } from './ResponsiveShell';
 
 interface ExercisePickerModalProps {
   visible: boolean;
@@ -69,8 +70,9 @@ export function ExercisePickerModal({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={handleClose}>
-      <View style={styles.container}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={handleClose}>
+      <ResponsiveModalSheet>
+        <View style={styles.container}>
         {/* Header */}
         <View style={styles.header}>
           <Pressable onPress={handleClose} style={styles.closeBtn}>
@@ -211,6 +213,7 @@ export function ExercisePickerModal({
           </Pressable>
         </View>
       </View>
+      </ResponsiveModalSheet>
     </Modal>
   );
 }

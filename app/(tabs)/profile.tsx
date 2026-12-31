@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -12,13 +12,22 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackupModal } from '../../src/components/BackupModal';
 import { BadgeIcon } from '../../src/components/BadgeIcon';
 import { ExerciseLibraryModal } from '../../src/components/ExerciseLibraryModal';
+import { GradientSurface } from '../../src/components/GradientSurface';
+import { getTrailing7DaysActivity } from '../../src/domain/workoutMemory';
 import { useFitness } from '../../src/store/FitnessContext';
-import { AVATAR_PRESETS, COLORS, SHADOW_CARD } from '../../src/theme/tokens';
+import {
+  AVATAR_PRESETS,
+  COLORS,
+  ELEVATED_HERO_SHADOW,
+  SHADOW_CARD,
+  TABULAR_NUMS,
+} from '../../src/theme/tokens';
 import type { BadgeProgress } from '../../src/types/fitness';
 
 export default function ProfileScreen() {
   const {
     data,
+    todayDate,
     stats,
     updateProfile,
     createExercise,
@@ -27,6 +36,13 @@ export default function ProfileScreen() {
     exportBackupJson,
     importBackupJson,
   } = useFitness();
+
+  const weeklyActivity = useMemo(
+    () => getTrailing7DaysActivity(data.logs, todayDate),
+    [data.logs, todayDate]
+  );
+  const maxWeeklySets = Math.max(4, ...weeklyActivity.map((d) => d.completedSets));
+  const weekCompletedDays = weeklyActivity.filter((d) => d.status === 'completed').length;
 
   const [editingProfile, setEditingProfile] = useState(false);
   const [nicknameDraft, setNicknameDraft] = useState(data.profile.nickname);
@@ -51,25 +67,35 @@ export default function ProfileScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>我的成长</Text>
+        <View>
+          <Text style={styles.headerTitle}>我的成长</Text>
+          <Text style={styles.headerSub}>记录每一次突破与徽章解锁</Text>
+        </View>
         <View style={styles.localPill}>
-          <Ionicons name="phone-portrait-outline" size={13} color={COLORS.successDark} />
-          <Text style={styles.localPillText}>纯本地离线</Text>
+          <Ionicons name="shield-checkmark" size={13} color={COLORS.successDark} />
+          <Text style={styles.localPillText}>本地离线</Text>
         </View>
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {/* Profile & Level Card */}
-        <View style={styles.profileCard}>
+        {/* Vibrant Sunset-Gold Gamified Hero Profile Card */}
+        <GradientSurface
+          preset="sunset"
+          borderRadius={26}
+          style={[styles.profileHero, ELEVATED_HERO_SHADOW]}
+        >
           <View style={styles.profileTopRow}>
-            <View
-              style={[
-                styles.avatarCircle,
-                { backgroundColor: currentAvatar.bg, borderColor: currentAvatar.accent },
-              ]}
+            <Pressable
+              onPress={() => {
+                setNicknameDraft(data.profile.nickname);
+                setEditingProfile((v) => !v);
+              }}
+              style={styles.avatarRing}
             >
-              <Text style={styles.avatarEmoji}>{currentAvatar.emoji}</Text>
-            </View>
+              <View style={[styles.avatarCircle, { backgroundColor: currentAvatar.bg }]}>
+                <Text style={styles.avatarEmoji}>{currentAvatar.emoji}</Text>
+              </View>
+            </Pressable>
 
             <View style={{ flex: 1 }}>
               {editingProfile ? (
@@ -96,23 +122,24 @@ export default function ProfileScreen() {
                     }}
                     style={styles.editPenBtn}
                   >
-                    <Ionicons name="pencil" size={14} color={COLORS.inkSecondary} />
+                    <Ionicons name="pencil" size={13} color={COLORS.white} />
                   </Pressable>
                 </View>
               )}
 
               <View style={styles.rankBadgeRow}>
                 <View style={styles.rankPill}>
+                  <Ionicons name="star" size={12} color="#FFE066" />
                   <Text style={styles.rankPillText}>
                     Lv.{stats.level} · {stats.levelTitle}
                   </Text>
                 </View>
-                <Text style={styles.totalXpText}>{stats.totalXp} XP</Text>
+                <Text style={[styles.totalXpText, TABULAR_NUMS]}>{stats.totalXp} XP</Text>
               </View>
             </View>
           </View>
 
-          {/* Avatar Selector when editing */}
+          {/* Avatar Picker Row when editing */}
           {editingProfile && (
             <View style={styles.avatarPickerRow}>
               {AVATAR_PRESETS.map((av) => {
@@ -124,22 +151,22 @@ export default function ProfileScreen() {
                     style={[
                       styles.avatarOption,
                       { backgroundColor: av.bg },
-                      chosen && { borderColor: av.accent, borderWidth: 2.5 },
+                      chosen && styles.avatarOptionChosen,
                     ]}
                   >
-                    <Text style={{ fontSize: 20 }}>{av.emoji}</Text>
+                    <Text style={{ fontSize: 19 }}>{av.emoji}</Text>
                   </Pressable>
                 );
               })}
             </View>
           )}
 
-          {/* Level XP Bar */}
+          {/* Glossy XP Progress Bar */}
           <View style={styles.xpHeaderRow}>
             <Text style={styles.xpSub}>
               距离 Lv.{stats.level + 1} 还差 {stats.xpForNextLevel - stats.xpIntoCurrentLevel} XP
             </Text>
-            <Text style={styles.xpSub}>
+            <Text style={[styles.xpSub, TABULAR_NUMS]}>
               {stats.xpIntoCurrentLevel} / {stats.xpForNextLevel}
             </Text>
           </View>
@@ -147,36 +174,88 @@ export default function ProfileScreen() {
             <View
               style={[
                 styles.xpFill,
-                { width: `${Math.min(100, Math.round(stats.levelProgress * 100))}%` },
+                { width: `${Math.max(6, Math.min(100, Math.round(stats.levelProgress * 100)))}%` },
               ]}
             />
           </View>
 
-          {/* Quick Lifetime Numbers */}
-          <View style={styles.miniStatsGrid}>
-            <View style={styles.miniStat}>
-              <Text style={styles.miniStatNum}>{stats.totalCheckInDays}</Text>
-              <Text style={styles.miniStatLabel}>打卡天数</Text>
+          {/* Embedded Frosted Lifetime Stats Strip */}
+          <View style={styles.glassStatsGrid}>
+            <View style={styles.glassStatItem}>
+              <Text style={[styles.glassStatNum, TABULAR_NUMS]}>{stats.totalCheckInDays}</Text>
+              <Text style={styles.glassStatLabel}>打卡天数</Text>
             </View>
-            <View style={styles.miniStatDivider} />
-            <View style={styles.miniStat}>
-              <Text style={styles.miniStatNum}>{stats.totalCompletedSets}</Text>
-              <Text style={styles.miniStatLabel}>完成组数</Text>
+            <View style={styles.glassDivider} />
+            <View style={styles.glassStatItem}>
+              <Text style={[styles.glassStatNum, TABULAR_NUMS]}>{stats.totalCompletedSets}</Text>
+              <Text style={styles.glassStatLabel}>完成组数</Text>
             </View>
-            <View style={styles.miniStatDivider} />
-            <View style={styles.miniStat}>
-              <Text style={styles.miniStatNum}>
+            <View style={styles.glassDivider} />
+            <View style={styles.glassStatItem}>
+              <Text style={[styles.glassStatNum, TABULAR_NUMS]}>
                 {stats.totalStrengthVolumeKg >= 1000
                   ? `${(stats.totalStrengthVolumeKg / 1000).toFixed(1)}t`
                   : `${stats.totalStrengthVolumeKg}kg`}
               </Text>
-              <Text style={styles.miniStatLabel}>累计容量</Text>
+              <Text style={styles.glassStatLabel}>累计容量</Text>
             </View>
+          </View>
+        </GradientSurface>
+
+        {/* Trailing 7-Day Activity Rhythm Card */}
+        <View style={styles.rhythmCard}>
+          <View style={styles.rhythmHeader}>
+            <View>
+              <Text style={styles.rhythmTitle}>近 7 天燃力节奏</Text>
+              <Text style={styles.rhythmSub}>保持稳定训练频率，连击经验加成更高</Text>
+            </View>
+            <View style={styles.rhythmPill}>
+              <Text style={[styles.rhythmPillText, TABULAR_NUMS]}>
+                {weekCompletedDays} / 7 天
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.rhythmBarsRow}>
+            {weeklyActivity.map((day) => {
+              const isToday = day.date === todayDate;
+              const barPct =
+                day.status === 'completed'
+                  ? Math.max(28, Math.round((day.completedSets / maxWeeklySets) * 100))
+                  : day.status === 'rest'
+                    ? 24
+                    : 10;
+              return (
+                <View key={day.date} style={styles.rhythmCol}>
+                  <View style={styles.rhythmBarTrack}>
+                    <View
+                      style={[
+                        styles.rhythmBarFill,
+                        day.status === 'completed'
+                          ? styles.rhythmBarDone
+                          : day.status === 'rest'
+                            ? styles.rhythmBarRest
+                            : styles.rhythmBarNone,
+                        { height: `${barPct}%` },
+                      ]}
+                    />
+                  </View>
+                  <Text
+                    style={[
+                      styles.rhythmDayLabel,
+                      isToday && styles.rhythmDayLabelToday,
+                    ]}
+                  >
+                    {isToday ? '今' : day.shortLabel}
+                  </Text>
+                </View>
+              );
+            })}
           </View>
         </View>
 
         {/* Tools & Management Section */}
-        <Text style={styles.sectionTitle}>工具与内容库</Text>
+        <Text style={styles.sectionTitle}>内容库与数据安全</Text>
         <View style={styles.toolsCard}>
           <Pressable
             onPress={() => setLibraryOpen(true)}
@@ -188,10 +267,12 @@ export default function ProfileScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.toolTitle}>动作库管理（增 / 删 / 改）</Text>
               <Text style={styles.toolSub}>
-                已收录 {data.exercises.length} 个动作，覆盖胸/背/腿/肩/手臂/核心/有氧/拉伸
+                已收录 {data.exercises.length} 个动作，覆盖 8 大训练部位
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={COLORS.inkMuted} />
+            <View style={styles.toolChevron}>
+              <Ionicons name="chevron-forward" size={16} color={COLORS.inkSecondary} />
+            </View>
           </Pressable>
 
           <View style={styles.toolDivider} />
@@ -205,9 +286,11 @@ export default function ProfileScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.toolTitle}>数据导出 / 导入备份（JSON）</Text>
-              <Text style={styles.toolSub}>一键导出本地存档，换手机或重装零丢失</Text>
+              <Text style={styles.toolSub}>一键导出本地存档，换机重装零丢失</Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={COLORS.inkMuted} />
+            <View style={styles.toolChevron}>
+              <Ionicons name="chevron-forward" size={16} color={COLORS.inkSecondary} />
+            </View>
           </Pressable>
         </View>
 
@@ -215,7 +298,7 @@ export default function ProfileScreen() {
         <View style={styles.badgeSectionHeader}>
           <Text style={styles.sectionTitle}>🏅 成就徽章墙</Text>
           <View style={styles.badgeCountPill}>
-            <Text style={styles.badgeCountText}>
+            <Text style={[styles.badgeCountText, TABULAR_NUMS]}>
               已解锁 {unlockedCount} / {stats.badges.length}
             </Text>
           </View>
@@ -223,49 +306,63 @@ export default function ProfileScreen() {
 
         {selectedBadge && (
           <View style={styles.badgeDetailBanner}>
-            <BadgeIcon badge={selectedBadge.definition} unlocked={selectedBadge.unlocked} size={46} />
+            <BadgeIcon badge={selectedBadge.definition} unlocked={selectedBadge.unlocked} size={50} />
             <View style={{ flex: 1 }}>
               <Text style={styles.badgeDetailTitle}>
                 {selectedBadge.definition.title}{' '}
-                {selectedBadge.unlocked ? '（已解锁 ✓）' : '（未解锁）'}
+                {selectedBadge.unlocked ? '（已解锁 ✓）' : '（进行中）'}
               </Text>
               <Text style={styles.badgeDetailDesc}>{selectedBadge.definition.description}</Text>
-              <Text style={styles.badgeDetailProg}>
-                当前进度：{Math.min(selectedBadge.current, selectedBadge.definition.target)} /{' '}
+              <Text style={[styles.badgeDetailProg, TABULAR_NUMS]}>
+                进度：{Math.min(selectedBadge.current, selectedBadge.definition.target)} /{' '}
                 {selectedBadge.definition.target} {selectedBadge.definition.unit}
               </Text>
             </View>
-            <Pressable onPress={() => setSelectedBadge(null)}>
-              <Ionicons name="close" size={18} color={COLORS.inkMuted} />
+            <Pressable onPress={() => setSelectedBadge(null)} style={styles.detailCloseBtn}>
+              <Ionicons name="close" size={16} color={COLORS.inkSecondary} />
             </Pressable>
           </View>
         )}
 
         <View style={styles.badgeGrid}>
-          {stats.badges.map((bp) => (
-            <Pressable
-              key={bp.definition.id}
-              onPress={() => setSelectedBadge(bp)}
-              style={[
-                styles.badgeTile,
-                bp.unlocked && styles.badgeTileUnlocked,
-                selectedBadge?.definition.id === bp.definition.id && styles.badgeTileSelected,
-              ]}
-            >
-              <BadgeIcon badge={bp.definition} unlocked={bp.unlocked} size={50} />
-              <Text
-                style={[styles.badgeTileName, !bp.unlocked && styles.badgeTileNameLocked]}
-                numberOfLines={1}
+          {stats.badges.map((bp) => {
+            const pct = Math.min(100, Math.round((bp.current / bp.definition.target) * 100));
+            return (
+              <Pressable
+                key={bp.definition.id}
+                onPress={() => setSelectedBadge(bp)}
+                style={({ pressed }) => [
+                  styles.badgeTile,
+                  bp.unlocked && styles.badgeTileUnlocked,
+                  selectedBadge?.definition.id === bp.definition.id && styles.badgeTileSelected,
+                  pressed && { transform: [{ scale: 0.97 }] },
+                ]}
               >
-                {bp.definition.title}
-              </Text>
-              <Text style={styles.badgeTileProgress}>
-                {bp.unlocked
-                  ? '已获得'
-                  : `${Math.min(bp.current, bp.definition.target)}/${bp.definition.target}`}
-              </Text>
-            </Pressable>
-          ))}
+                <BadgeIcon badge={bp.definition} unlocked={bp.unlocked} size={54} />
+                <Text
+                  style={[styles.badgeTileName, !bp.unlocked && styles.badgeTileNameLocked]}
+                  numberOfLines={1}
+                >
+                  {bp.definition.title}
+                </Text>
+
+                {bp.unlocked ? (
+                  <View style={styles.unlockedMiniTag}>
+                    <Text style={styles.unlockedMiniText}>已获得</Text>
+                  </View>
+                ) : (
+                  <View style={styles.lockedProgWrap}>
+                    <View style={styles.lockedProgTrack}>
+                      <View style={[styles.lockedProgFill, { width: `${Math.max(4, pct)}%` }]} />
+                    </View>
+                    <Text style={[styles.badgeTileProgress, TABULAR_NUMS]}>
+                      {Math.min(bp.current, bp.definition.target)}/{bp.definition.target}
+                    </Text>
+                  </View>
+                )}
+              </Pressable>
+            );
+          })}
         </View>
       </ScrollView>
 
@@ -297,14 +394,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingTop: 12,
     paddingBottom: 10,
   },
   headerTitle: {
-    fontSize: 24,
+    fontSize: 23,
     fontWeight: '900',
     color: COLORS.ink,
+    letterSpacing: -0.3,
+  },
+  headerSub: {
+    fontSize: 12,
+    color: COLORS.inkSecondary,
+    marginTop: 2,
+    fontWeight: '600',
   },
   localPill: {
     flexDirection: 'row',
@@ -323,45 +427,49 @@ const styles = StyleSheet.create({
     color: COLORS.successDark,
   },
   content: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingBottom: 36,
   },
-  profileCard: {
-    ...SHADOW_CARD,
+  profileHero: {
     padding: 16,
     marginBottom: 18,
   },
   profileTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: 13,
+  },
+  avatarRing: {
+    padding: 3,
+    borderRadius: 23,
+    backgroundColor: 'rgba(255,255,255,0.38)',
   },
   avatarCircle: {
-    width: 62,
-    height: 62,
-    borderRadius: 22,
-    borderWidth: 2,
+    width: 58,
+    height: 58,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarEmoji: {
-    fontSize: 30,
+    fontSize: 28,
   },
   nameDisplayRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 7,
   },
   nickname: {
     fontSize: 20,
     fontWeight: '900',
-    color: COLORS.ink,
+    color: COLORS.white,
+    letterSpacing: -0.2,
   },
   editPenBtn: {
     width: 26,
     height: 26,
-    borderRadius: 8,
-    backgroundColor: COLORS.bg,
+    borderRadius: 9,
+    backgroundColor: 'rgba(255,255,255,0.22)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -372,18 +480,16 @@ const styles = StyleSheet.create({
   },
   nameInput: {
     flex: 1,
-    backgroundColor: COLORS.bg,
+    backgroundColor: COLORS.white,
     borderRadius: 10,
-    borderWidth: 1.5,
-    borderColor: COLORS.primary,
     paddingHorizontal: 10,
-    paddingVertical: 5,
-    fontSize: 15,
-    fontWeight: '700',
+    paddingVertical: 6,
+    fontSize: 14,
+    fontWeight: '800',
     color: COLORS.ink,
   },
   saveNameBtn: {
-    backgroundColor: COLORS.primary,
+    backgroundColor: COLORS.slateDark,
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 10,
@@ -400,39 +506,45 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   rankPill: {
-    backgroundColor: COLORS.goldSoft,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(255,255,255,0.22)',
     borderWidth: 1,
-    borderColor: COLORS.goldBorder,
+    borderColor: 'rgba(255,255,255,0.32)',
     paddingHorizontal: 9,
     paddingVertical: 3,
     borderRadius: 999,
   },
   rankPillText: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '800',
-    color: COLORS.goldDark,
+    color: COLORS.white,
   },
   totalXpText: {
     fontSize: 12,
     fontWeight: '800',
-    color: COLORS.inkSecondary,
+    color: 'rgba(255,255,255,0.9)',
   },
   avatarPickerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 14,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#F1EFE9',
+    marginTop: 13,
+    padding: 8,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.18)',
   },
   avatarOption: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+    width: 42,
+    height: 42,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: COLORS.border,
+  },
+  avatarOptionChosen: {
+    borderWidth: 2.5,
+    borderColor: COLORS.white,
+    transform: [{ scale: 1.06 }],
   },
   xpHeaderRow: {
     flexDirection: 'row',
@@ -442,47 +554,127 @@ const styles = StyleSheet.create({
   },
   xpSub: {
     fontSize: 11,
-    fontWeight: '700',
-    color: COLORS.inkSecondary,
+    fontWeight: '800',
+    color: 'rgba(255,255,255,0.9)',
   },
   xpTrack: {
-    height: 9,
+    height: 8,
     borderRadius: 999,
-    backgroundColor: COLORS.bg,
+    backgroundColor: 'rgba(255,255,255,0.24)',
     overflow: 'hidden',
   },
   xpFill: {
     height: '100%',
     borderRadius: 999,
-    backgroundColor: COLORS.gold,
+    backgroundColor: '#FFE066',
   },
-  miniStatsGrid: {
+  glassStatsGrid: {
     flexDirection: 'row',
     alignItems: 'center',
     marginTop: 14,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#F1EFE9',
+    backgroundColor: 'rgba(21,29,44,0.18)',
+    borderRadius: 16,
+    paddingVertical: 11,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.16)',
   },
-  miniStat: {
+  glassStatItem: {
     flex: 1,
     alignItems: 'center',
   },
-  miniStatDivider: {
+  glassDivider: {
     width: 1,
-    height: 28,
-    backgroundColor: COLORS.border,
+    height: 26,
+    backgroundColor: 'rgba(255,255,255,0.2)',
   },
-  miniStatNum: {
+  glassStatNum: {
     fontSize: 18,
+    fontWeight: '900',
+    color: COLORS.white,
+  },
+  glassStatLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: 'rgba(255,255,255,0.82)',
+    marginTop: 2,
+  },
+  rhythmCard: {
+    ...SHADOW_CARD,
+    padding: 15,
+    marginBottom: 18,
+  },
+  rhythmHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  rhythmTitle: {
+    fontSize: 15,
     fontWeight: '900',
     color: COLORS.ink,
   },
-  miniStatLabel: {
+  rhythmSub: {
+    fontSize: 11,
+    color: COLORS.inkSecondary,
+    marginTop: 2,
+    fontWeight: '600',
+  },
+  rhythmPill: {
+    backgroundColor: COLORS.primarySoft,
+    borderWidth: 1,
+    borderColor: COLORS.primaryBorder,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  rhythmPillText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: COLORS.primaryDark,
+  },
+  rhythmBarsRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  rhythmCol: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 6,
+  },
+  rhythmBarTrack: {
+    width: '100%',
+    maxWidth: 26,
+    height: 54,
+    borderRadius: 10,
+    backgroundColor: COLORS.surfaceMuted,
+    justifyContent: 'flex-end',
+    overflow: 'hidden',
+    padding: 3,
+  },
+  rhythmBarFill: {
+    width: '100%',
+    borderRadius: 7,
+  },
+  rhythmBarDone: {
+    backgroundColor: COLORS.primary,
+  },
+  rhythmBarRest: {
+    backgroundColor: '#94A3B8',
+  },
+  rhythmBarNone: {
+    backgroundColor: '#DDD8CC',
+  },
+  rhythmDayLabel: {
     fontSize: 11,
     fontWeight: '700',
     color: COLORS.inkMuted,
-    marginTop: 2,
+  },
+  rhythmDayLabelToday: {
+    color: COLORS.primaryDark,
+    fontWeight: '900',
   },
   sectionTitle: {
     fontSize: 15,
@@ -499,10 +691,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    padding: 14,
+    padding: 13,
   },
   toolRowPressed: {
-    backgroundColor: COLORS.bg,
+    backgroundColor: COLORS.cardSoft,
   },
   toolIcon: {
     width: 42,
@@ -512,19 +704,28 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   toolTitle: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '800',
     color: COLORS.ink,
   },
   toolSub: {
-    fontSize: 12,
+    fontSize: 11,
     color: COLORS.inkSecondary,
     marginTop: 2,
+    fontWeight: '600',
+  },
+  toolChevron: {
+    width: 28,
+    height: 28,
+    borderRadius: 10,
+    backgroundColor: COLORS.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   toolDivider: {
     height: 1,
-    backgroundColor: '#F1EFE9',
-    marginLeft: 68,
+    backgroundColor: '#F2EFE8',
+    marginLeft: 66,
   },
   badgeSectionHeader: {
     flexDirection: 'row',
@@ -557,7 +758,7 @@ const styles = StyleSheet.create({
   },
   badgeDetailTitle: {
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '900',
     color: COLORS.ink,
   },
   badgeDetailDesc: {
@@ -567,30 +768,37 @@ const styles = StyleSheet.create({
   },
   badgeDetailProg: {
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '800',
     color: COLORS.goldDark,
     marginTop: 3,
+  },
+  detailCloseBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 9,
+    backgroundColor: COLORS.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   badgeGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 9,
   },
   badgeTile: {
+    ...SHADOW_CARD,
+    borderRadius: 18,
     width: '31%',
     flexGrow: 1,
     maxWidth: '33%',
-    backgroundColor: COLORS.white,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: COLORS.border,
     paddingVertical: 12,
-    paddingHorizontal: 6,
+    paddingHorizontal: 7,
     alignItems: 'center',
   },
   badgeTileUnlocked: {
     borderColor: COLORS.goldBorder,
-    backgroundColor: '#FFFDF8',
+    borderBottomColor: COLORS.gold,
+    backgroundColor: '#FFFDF6',
   },
   badgeTileSelected: {
     borderColor: COLORS.primary,
@@ -599,16 +807,45 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '800',
     color: COLORS.ink,
-    marginTop: 6,
+    marginTop: 7,
     textAlign: 'center',
   },
   badgeTileNameLocked: {
     color: COLORS.inkMuted,
   },
+  unlockedMiniTag: {
+    marginTop: 5,
+    backgroundColor: COLORS.goldSoft,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  unlockedMiniText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: COLORS.goldDark,
+  },
+  lockedProgWrap: {
+    width: '100%',
+    alignItems: 'center',
+    marginTop: 5,
+    gap: 3,
+  },
+  lockedProgTrack: {
+    width: '82%',
+    height: 4,
+    borderRadius: 999,
+    backgroundColor: COLORS.surfaceMuted,
+    overflow: 'hidden',
+  },
+  lockedProgFill: {
+    height: '100%',
+    borderRadius: 999,
+    backgroundColor: COLORS.inkMuted,
+  },
   badgeTileProgress: {
     fontSize: 10,
     fontWeight: '700',
-    color: COLORS.inkSecondary,
-    marginTop: 2,
+    color: COLORS.inkMuted,
   },
 });

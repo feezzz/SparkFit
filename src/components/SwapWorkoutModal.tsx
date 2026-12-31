@@ -3,6 +3,7 @@ import React from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { COLORS, SHADOW_CARD, WEEKDAY_LABELS } from '../theme/tokens';
 import type { Exercise, PlanDay, WorkoutPlan } from '../types/fitness';
+import { ResponsiveModalSheet } from './ResponsiveShell';
 
 interface SwapWorkoutModalProps {
   visible: boolean;
@@ -24,8 +25,9 @@ export function SwapWorkoutModal({
   const exerciseMap = new Map(exercises.map((e) => [e.id, e.name]));
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <View style={styles.container}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <ResponsiveModalSheet>
+        <View style={styles.container}>
         <View style={styles.header}>
           <Pressable onPress={onClose} style={styles.closeBtn}>
             <Ionicons name="close" size={22} color={COLORS.ink} />
@@ -109,6 +111,7 @@ export function SwapWorkoutModal({
           })}
         </ScrollView>
       </View>
+      </ResponsiveModalSheet>
     </Modal>
   );
 }

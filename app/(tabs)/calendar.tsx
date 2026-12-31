@@ -11,7 +11,7 @@ import {
 } from '../../src/domain/dateUtils';
 import { summarizeLogProgress } from '../../src/domain/planResolver';
 import { useFitness } from '../../src/store/FitnessContext';
-import { CATEGORY_MAP, COLORS, SHADOW_CARD } from '../../src/theme/tokens';
+import { CATEGORY_MAP, COLORS, SHADOW_CARD, TABULAR_NUMS } from '../../src/theme/tokens';
 
 const WEEK_HEADERS = ['一', '二', '三', '四', '五', '六', '日'];
 
@@ -71,42 +71,57 @@ export default function CalendarScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>打卡日历</Text>
+        <View>
+          <Text style={styles.headerTitle}>打卡日历</Text>
+          <Text style={styles.headerSub}>每一天的坚持都看得见</Text>
+        </View>
         <View style={styles.monthPill}>
-          <Text style={styles.monthPillText}>本月已练 {monthCheckInCount} 天</Text>
+          <Ionicons name="flame" size={13} color={COLORS.primaryDark} />
+          <Text style={[styles.monthPillText, TABULAR_NUMS]}>本月 {monthCheckInCount} 天</Text>
         </View>
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {/* 3 Minimal Core Stat Cards */}
+        {/* 3 Medallion KPI Stat Cards */}
         <View style={styles.statsRow}>
           <View style={[styles.statCard, { borderBottomColor: COLORS.primary }]}>
-            <Text style={[styles.statValue, { color: COLORS.primary }]}>
+            <View style={[styles.statIconWrap, { backgroundColor: COLORS.primarySoft }]}>
+              <Ionicons name="calendar-outline" size={16} color={COLORS.primary} />
+            </View>
+            <Text style={[styles.statValue, TABULAR_NUMS, { color: COLORS.ink }]}>
               {stats.totalCheckInDays}
             </Text>
-            <Text style={styles.statLabel}>累计打卡(天)</Text>
+            <Text style={styles.statLabel}>累计打卡</Text>
           </View>
+
           <View style={[styles.statCard, { borderBottomColor: COLORS.gold }]}>
-            <Text style={[styles.statValue, { color: COLORS.goldDark }]}>
-              🔥 {stats.currentStreak}
+            <View style={[styles.statIconWrap, { backgroundColor: COLORS.goldSoft }]}>
+              <Ionicons name="flame" size={16} color={COLORS.goldDark} />
+            </View>
+            <Text style={[styles.statValue, TABULAR_NUMS, { color: COLORS.goldDark }]}>
+              {stats.currentStreak}
             </Text>
-            <Text style={styles.statLabel}>当前连击(天)</Text>
+            <Text style={styles.statLabel}>当前连击</Text>
           </View>
+
           <View style={[styles.statCard, { borderBottomColor: COLORS.success }]}>
-            <Text style={[styles.statValue, { color: COLORS.successDark }]}>
-              🏆 {stats.longestStreak}
+            <View style={[styles.statIconWrap, { backgroundColor: COLORS.successSoft }]}>
+              <Ionicons name="trophy" size={16} color={COLORS.successDark} />
+            </View>
+            <Text style={[styles.statValue, TABULAR_NUMS, { color: COLORS.successDark }]}>
+              {stats.longestStreak}
             </Text>
-            <Text style={styles.statLabel}>最长连击(天)</Text>
+            <Text style={styles.statLabel}>最长连击</Text>
           </View>
         </View>
 
-        {/* Month Calendar Card */}
+        {/* Crisp Month Calendar Card */}
         <View style={styles.calendarCard}>
           <View style={styles.calNavRow}>
             <Pressable onPress={goPrevMonth} style={styles.navIconBtn}>
-              <Ionicons name="chevron-back" size={18} color={COLORS.ink} />
+              <Ionicons name="chevron-back" size={17} color={COLORS.ink} />
             </Pressable>
-            <Text style={styles.calMonthTitle}>
+            <Text style={[styles.calMonthTitle, TABULAR_NUMS]}>
               {viewYear} 年 {viewMonth} 月
             </Text>
             <View style={styles.navRightGroup}>
@@ -114,7 +129,7 @@ export default function CalendarScreen() {
                 <Text style={styles.todayJumpText}>今</Text>
               </Pressable>
               <Pressable onPress={goNextMonth} style={styles.navIconBtn}>
-                <Ionicons name="chevron-forward" size={18} color={COLORS.ink} />
+                <Ionicons name="chevron-forward" size={17} color={COLORS.ink} />
               </Pressable>
             </View>
           </View>
@@ -157,20 +172,22 @@ export default function CalendarScreen() {
                     <Text
                       style={[
                         styles.dayNum,
+                        TABULAR_NUMS,
                         isChecked && styles.dayNumChecked,
                         isToday && !isChecked && styles.dayNumToday,
                       ]}
                     >
                       {cell.dayNumber}
                     </Text>
-                    {isChecked && <View style={styles.checkedTinyDot} />}
+                    {isChecked && (
+                      <Ionicons name="flame" size={9} color="#FFE066" style={{ marginTop: -1 }} />
+                    )}
                   </View>
                 </Pressable>
               );
             })}
           </View>
 
-          {/* Simple Legend */}
           <View style={styles.legendRow}>
             <View style={styles.legendItem}>
               <View style={[styles.legendDot, { backgroundColor: COLORS.primary }]} />
@@ -184,7 +201,7 @@ export default function CalendarScreen() {
               <View
                 style={[
                   styles.legendDot,
-                  { backgroundColor: COLORS.white, borderWidth: 2, borderColor: COLORS.primary },
+                  { backgroundColor: COLORS.primarySoft, borderWidth: 1.5, borderColor: COLORS.primary },
                 ]}
               />
               <Text style={styles.legendText}>今天</Text>
@@ -228,21 +245,24 @@ export default function CalendarScreen() {
               <Text style={styles.detailTitle}>{selectedLog.title}</Text>
               <View style={styles.summaryPillsRow}>
                 <View style={styles.summaryPill}>
-                  <Text style={styles.summaryPillText}>
-                    完成 {selectedSummary.completedSets}/{selectedSummary.totalSets} 组
+                  <Ionicons name="checkmark-done" size={13} color={COLORS.successDark} />
+                  <Text style={[styles.summaryPillText, TABULAR_NUMS]}>
+                    {selectedSummary.completedSets}/{selectedSummary.totalSets} 组
                   </Text>
                 </View>
                 {selectedSummary.totalVolumeKg > 0 && (
                   <View style={styles.summaryPill}>
-                    <Text style={styles.summaryPillText}>
+                    <Ionicons name="barbell-outline" size={13} color={COLORS.primaryDark} />
+                    <Text style={[styles.summaryPillText, TABULAR_NUMS]}>
                       总容量 {Math.round(selectedSummary.totalVolumeKg)} kg
                     </Text>
                   </View>
                 )}
                 {selectedSummary.totalDurationSec > 0 && (
                   <View style={styles.summaryPill}>
-                    <Text style={styles.summaryPillText}>
-                      时长 {formatDurationLabel(selectedSummary.totalDurationSec)}
+                    <Ionicons name="time-outline" size={13} color={COLORS.blue} />
+                    <Text style={[styles.summaryPillText, TABULAR_NUMS]}>
+                      {formatDurationLabel(selectedSummary.totalDurationSec)}
                     </Text>
                   </View>
                 )}
@@ -254,33 +274,37 @@ export default function CalendarScreen() {
                   const doneSets = ex.sets.filter((s) => s.completed);
                   return (
                     <View key={ex.id} style={styles.detailExItem}>
-                      <View style={styles.detailExHead}>
-                        <Text style={styles.detailExName}>
-                          {cat.emoji} {ex.exerciseName}
-                        </Text>
-                        <Text style={styles.detailExCount}>
-                          {doneSets.length}/{ex.sets.length} 组
-                        </Text>
-                      </View>
-                      <View style={styles.setChipsRow}>
-                        {ex.sets.map((s, idx) => (
-                          <View
-                            key={s.id}
-                            style={[styles.setMiniChip, s.completed && styles.setMiniChipDone]}
-                          >
-                            <Text
-                              style={[
-                                styles.setMiniText,
-                                s.completed && styles.setMiniTextDone,
-                              ]}
+                      <View style={[styles.detailExStripe, { backgroundColor: cat.color }]} />
+                      <View style={{ flex: 1 }}>
+                        <View style={styles.detailExHead}>
+                          <Text style={styles.detailExName}>
+                            {cat.emoji} {ex.exerciseName}
+                          </Text>
+                          <Text style={[styles.detailExCount, TABULAR_NUMS]}>
+                            {doneSets.length}/{ex.sets.length} 组
+                          </Text>
+                        </View>
+                        <View style={styles.setChipsRow}>
+                          {ex.sets.map((s, idx) => (
+                            <View
+                              key={s.id}
+                              style={[styles.setMiniChip, s.completed && styles.setMiniChipDone]}
                             >
-                              {idx + 1}:{' '}
-                              {ex.metricType === 'duration'
-                                ? formatDurationLabel(s.durationSec ?? 0)
-                                : `${s.weightKg ?? 0}kg×${s.reps ?? 0}`}
-                            </Text>
-                          </View>
-                        ))}
+                              <Text
+                                style={[
+                                  styles.setMiniText,
+                                  TABULAR_NUMS,
+                                  s.completed && styles.setMiniTextDone,
+                                ]}
+                              >
+                                {idx + 1}:{' '}
+                                {ex.metricType === 'duration'
+                                  ? formatDurationLabel(s.durationSec ?? 0)
+                                  : `${s.weightKg ?? 0}kg×${s.reps ?? 0}`}
+                              </Text>
+                            </View>
+                          ))}
+                        </View>
                       </View>
                     </View>
                   );
@@ -317,20 +341,30 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingTop: 12,
     paddingBottom: 10,
   },
   headerTitle: {
-    fontSize: 24,
+    fontSize: 23,
     fontWeight: '900',
     color: COLORS.ink,
+    letterSpacing: -0.3,
+  },
+  headerSub: {
+    fontSize: 12,
+    color: COLORS.inkSecondary,
+    marginTop: 2,
+    fontWeight: '600',
   },
   monthPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     backgroundColor: COLORS.primarySoft,
     borderWidth: 1,
     borderColor: COLORS.primaryBorder,
-    paddingHorizontal: 12,
+    paddingHorizontal: 11,
     paddingVertical: 6,
     borderRadius: 999,
   },
@@ -340,7 +374,7 @@ const styles = StyleSheet.create({
     color: COLORS.primaryDark,
   },
   content: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingBottom: 32,
   },
   statsRow: {
@@ -351,9 +385,17 @@ const styles = StyleSheet.create({
   statCard: {
     ...SHADOW_CARD,
     flex: 1,
-    paddingVertical: 14,
+    paddingVertical: 13,
     paddingHorizontal: 8,
     alignItems: 'center',
+  },
+  statIconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 6,
   },
   statValue: {
     fontSize: 22,
@@ -363,11 +405,11 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: COLORS.inkSecondary,
-    marginTop: 4,
+    marginTop: 2,
   },
   calendarCard: {
     ...SHADOW_CARD,
-    padding: 15,
+    padding: 14,
     marginBottom: 14,
   },
   calNavRow: {
@@ -379,7 +421,7 @@ const styles = StyleSheet.create({
   navIconBtn: {
     width: 34,
     height: 34,
-    borderRadius: 10,
+    borderRadius: 11,
     backgroundColor: COLORS.bg,
     alignItems: 'center',
     justifyContent: 'center',
@@ -392,19 +434,19 @@ const styles = StyleSheet.create({
   todayJumpBtn: {
     width: 34,
     height: 34,
-    borderRadius: 10,
+    borderRadius: 11,
     backgroundColor: COLORS.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   todayJumpText: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '900',
     color: COLORS.primaryDark,
   },
   calMonthTitle: {
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '900',
     color: COLORS.ink,
   },
   weekHeaderRow: {
@@ -414,8 +456,8 @@ const styles = StyleSheet.create({
   weekHeaderText: {
     flex: 1,
     textAlign: 'center',
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 11,
+    fontWeight: '800',
     color: COLORS.inkMuted,
   },
   gridWrap: {
@@ -427,7 +469,7 @@ const styles = StyleSheet.create({
     aspectRatio: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 3,
+    padding: 2,
   },
   dayCircle: {
     width: 38,
@@ -438,6 +480,8 @@ const styles = StyleSheet.create({
   },
   dayCircleChecked: {
     backgroundColor: COLORS.primary,
+    borderBottomWidth: 2.5,
+    borderBottomColor: COLORS.primaryDark,
   },
   dayCircleRest: {
     backgroundColor: '#E2E8F0',
@@ -452,24 +496,18 @@ const styles = StyleSheet.create({
     borderColor: COLORS.ink,
   },
   dayNum: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
     color: COLORS.ink,
   },
   dayNumChecked: {
     color: COLORS.white,
-    fontWeight: '800',
+    fontWeight: '900',
+    fontSize: 12,
   },
   dayNumToday: {
     color: COLORS.primaryDark,
     fontWeight: '900',
-  },
-  checkedTinyDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#FFE082',
-    marginTop: 1,
   },
   legendRow: {
     flexDirection: 'row',
@@ -478,7 +516,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#F1EFE9',
+    borderTopColor: '#F2EFE8',
   },
   legendItem: {
     flexDirection: 'row',
@@ -497,7 +535,7 @@ const styles = StyleSheet.create({
   },
   detailCard: {
     ...SHADOW_CARD,
-    padding: 16,
+    padding: 15,
   },
   detailHeader: {
     flexDirection: 'row',
@@ -507,7 +545,7 @@ const styles = StyleSheet.create({
   },
   detailDate: {
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '900',
     color: COLORS.ink,
   },
   statusBadge: {
@@ -522,10 +560,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#E2E8F0',
   },
   statusBadgeEmpty: {
-    backgroundColor: COLORS.bg,
+    backgroundColor: COLORS.surfaceMuted,
   },
   statusBadgeText: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '800',
   },
   detailTitle: {
@@ -537,37 +575,46 @@ const styles = StyleSheet.create({
   summaryPillsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 7,
     marginBottom: 12,
   },
   summaryPill: {
-    backgroundColor: COLORS.bg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: COLORS.cardSoft,
     borderRadius: 10,
-    paddingHorizontal: 10,
+    paddingHorizontal: 9,
     paddingVertical: 5,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
   summaryPillText: {
     fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.inkSecondary,
+    fontWeight: '800',
+    color: COLORS.ink,
   },
   detailExercisesList: {
-    gap: 10,
+    gap: 9,
   },
   detailExItem: {
-    backgroundColor: COLORS.bg,
+    flexDirection: 'row',
+    gap: 10,
+    backgroundColor: COLORS.cardSoft,
     borderRadius: 14,
-    padding: 12,
+    padding: 11,
     borderWidth: 1,
     borderColor: COLORS.border,
+  },
+  detailExStripe: {
+    width: 4,
+    borderRadius: 2,
   },
   detailExHead: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: 7,
   },
   detailExName: {
     fontSize: 14,
@@ -575,19 +622,19 @@ const styles = StyleSheet.create({
     color: COLORS.ink,
   },
   detailExCount: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 11,
+    fontWeight: '800',
     color: COLORS.successDark,
   },
   setChipsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
+    gap: 5,
   },
   setMiniChip: {
     backgroundColor: COLORS.white,
     borderRadius: 8,
-    paddingHorizontal: 8,
+    paddingHorizontal: 7,
     paddingVertical: 4,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -612,7 +659,7 @@ const styles = StyleSheet.create({
   goTodayBtn: {
     marginTop: 10,
     backgroundColor: COLORS.primarySoft,
-    borderRadius: 12,
+    borderRadius: 13,
     paddingVertical: 11,
     alignItems: 'center',
     borderWidth: 1.2,

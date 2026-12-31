@@ -15,6 +15,7 @@ import { formatDurationLabel } from '../domain/dateUtils';
 import { CATEGORY_LIST, CATEGORY_MAP, COLORS } from '../theme/tokens';
 import type { Exercise, ExerciseCategory } from '../types/fitness';
 import { ExerciseEditorModal } from './ExerciseEditorModal';
+import { ResponsiveModalSheet } from './ResponsiveShell';
 
 interface ExerciseLibraryModalProps {
   visible: boolean;
@@ -66,8 +67,9 @@ export function ExerciseLibraryModal({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <View style={styles.container}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <ResponsiveModalSheet>
+        <View style={styles.container}>
         <View style={styles.header}>
           <Pressable onPress={onClose} style={styles.closeBtn}>
             <Ionicons name="close" size={22} color={COLORS.ink} />
@@ -211,6 +213,7 @@ export function ExerciseLibraryModal({
           onClose={() => setEditorOpen(false)}
         />
       </View>
+      </ResponsiveModalSheet>
     </Modal>
   );
 }

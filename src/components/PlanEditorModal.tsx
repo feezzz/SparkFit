@@ -20,6 +20,7 @@ import type {
   WorkoutPlanMode,
 } from '../types/fitness';
 import { ExercisePickerModal } from './ExercisePickerModal';
+import { ResponsiveModalSheet } from './ResponsiveShell';
 
 interface PlanEditorModalProps {
   visible: boolean;
@@ -182,8 +183,9 @@ export function PlanEditorModal({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <View style={styles.container}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <ResponsiveModalSheet>
+        <View style={styles.container}>
         <View style={styles.header}>
           <Pressable onPress={onClose} style={styles.closeBtn}>
             <Ionicons name="close" size={22} color={COLORS.ink} />
@@ -437,6 +439,7 @@ export function PlanEditorModal({
           onClose={() => setPickerOpen(false)}
         />
       </View>
+      </ResponsiveModalSheet>
     </Modal>
   );
 }

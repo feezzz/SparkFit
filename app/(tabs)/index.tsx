@@ -2,23 +2,34 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
+  type ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CheckInModal } from '../../src/components/CheckInModal';
 import { ExerciseCard } from '../../src/components/ExerciseCard';
 import { ExerciseEditorModal } from '../../src/components/ExerciseEditorModal';
 import { ExercisePickerModal } from '../../src/components/ExercisePickerModal';
+import { GradientSurface, type GradientPreset } from '../../src/components/GradientSurface';
+import { ProgressRing } from '../../src/components/ProgressRing';
 import { SparkyMascot, type SparkyMood } from '../../src/components/SparkyMascot';
 import { SwapWorkoutModal } from '../../src/components/SwapWorkoutModal';
 import { formatFriendlyDate } from '../../src/domain/dateUtils';
 import { summarizeLogProgress } from '../../src/domain/planResolver';
+import { getExerciseMemory } from '../../src/domain/workoutMemory';
 import { useFitness } from '../../src/store/FitnessContext';
-import { COLORS, SHADOW_CARD } from '../../src/theme/tokens';
+import {
+  COLORS,
+  ELEVATED_HERO_SHADOW,
+  SHADOW_CARD,
+  SLATE_HERO_SHADOW,
+  TABULAR_NUMS,
+} from '../../src/theme/tokens';
 
 export default function TodayScreen() {
   const {
@@ -65,19 +76,21 @@ export default function TodayScreen() {
         ? 'working'
         : 'ready';
 
+  const heroPreset: GradientPreset = isCompleted ? 'emerald' : isRest ? 'slate' : 'sunset';
+
   const sparkyMessage = isCompleted
-    ? '太棒了！今日燃力已拉满，继续保持连击！'
+    ? '今日燃力已拉满！保持节奏，连击继续飙升 🔥'
     : isRest
-      ? '今天好好充电恢复，肌肉是在休息时生长的～'
+      ? '安心休息恢复，肌肉都是在休息时偷偷生长的～'
       : progress.completedSets > 0
-        ? `已经搞定 ${progress.completedSets}/${progress.totalSets} 组，冲呀！`
-        : '准备开练！勾完每组或直接点底部按钮打卡。';
+        ? `已经拿下 ${progress.completedSets}/${progress.totalSets} 组，状态火热！`
+        : '准备好开练了吗？逐组打勾或一键完成今日打卡！';
 
   if (!hydrated) {
     return (
       <SafeAreaView style={styles.loadingWrap}>
         <ActivityIndicator size="large" color={COLORS.primary} />
-        <Text style={styles.loadingText}>正在加载燃力数据...</Text>
+        <Text style={styles.loadingText}>正在唤醒燃燃...</Text>
       </SafeAreaView>
     );
   }
@@ -88,61 +101,73 @@ export default function TodayScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Top Gamified Hero Banner */}
-        <View style={styles.heroCard}>
+        {/* Atmospheric Gradient Gamified Hero */}
+        <GradientSurface
+          preset={heroPreset}
+          borderRadius={26}
+          style={[
+            styles.heroSurface,
+            isRest ? SLATE_HERO_SHADOW : ELEVATED_HERO_SHADOW,
+          ]}
+        >
           <View style={styles.heroTopRow}>
-            <View style={styles.levelBadge}>
-              <Text style={styles.levelBadgeText}>
+            <View style={styles.glassPill}>
+              <Ionicons name="star" size={13} color="#FDE68A" />
+              <Text style={styles.glassPillText}>
                 Lv.{stats.level} · {stats.levelTitle}
               </Text>
             </View>
-            <View style={styles.streakBadge}>
-              <Text style={styles.streakBadgeText}>🔥 连击 {stats.currentStreak} 天</Text>
+            <View style={styles.streakGlassPill}>
+              <Text style={[styles.glassPillText, TABULAR_NUMS]}>
+                🔥 连击 {stats.currentStreak} 天
+              </Text>
             </View>
           </View>
 
           <View style={styles.heroMainRow}>
-            <SparkyMascot mood={sparkyMood} size={82} />
+            <SparkyMascot mood={sparkyMood} size={82} onVibrantBg />
             <View style={styles.heroCopy}>
-              <Text style={styles.dateText}>{formatFriendlyDate(todayDate)}</Text>
-              <Text style={styles.greetingText}>
-                Hi, {data.profile.nickname}
-              </Text>
-              <View style={styles.speechBubble}>
+              <Text style={styles.heroDate}>{formatFriendlyDate(todayDate)}</Text>
+              <Text style={styles.heroGreeting}>Hi, {data.profile.nickname}</Text>
+              <View style={styles.speechPill}>
                 <Text style={styles.speechText}>{sparkyMessage}</Text>
               </View>
             </View>
           </View>
 
-          {/* Mini XP Progress Bar */}
-          <View style={styles.xpBarRow}>
-            <Text style={styles.xpLabel}>
-              经验值 {stats.xpIntoCurrentLevel} / {stats.xpForNextLevel} XP
+          {/* Glossy XP Progress Strip */}
+          <View style={styles.xpRow}>
+            <Text style={[styles.xpText, TABULAR_NUMS]}>
+              XP {stats.xpIntoCurrentLevel} / {stats.xpForNextLevel}
             </Text>
-            <Text style={styles.xpTotal}>累计 {stats.totalCheckInDays} 天</Text>
+            <Text style={[styles.xpText, TABULAR_NUMS]}>
+              累计已打卡 {stats.totalCheckInDays} 天
+            </Text>
           </View>
           <View style={styles.xpTrack}>
             <View
               style={[
                 styles.xpFill,
-                { width: `${Math.min(100, Math.round(stats.levelProgress * 100))}%` },
+                { width: `${Math.max(6, Math.min(100, Math.round(stats.levelProgress * 100)))}%` },
               ]}
             />
           </View>
-        </View>
+        </GradientSurface>
 
-        {/* Today Plan Summary & Quick Switch Actions */}
-        <View style={styles.workoutHeaderCard}>
-          <View style={styles.workoutTitleRow}>
+        {/* Today Workout Stage Card with Circular Progress Ring */}
+        <View style={styles.stageCard}>
+          <View style={styles.stageTop}>
             <View style={{ flex: 1 }}>
               <View style={styles.sourceRow}>
-                <Text style={styles.sourceTag}>
-                  {todayLog.isCustomOverride
-                    ? '✨ 今日灵活调整'
-                    : activePlan
-                      ? `📋 ${activePlan.name}`
-                      : '🎯 自由训练模式'}
-                </Text>
+                <View style={styles.sourcePill}>
+                  <Text style={styles.sourcePillText}>
+                    {todayLog.isCustomOverride
+                      ? '✨ 今日灵活调整'
+                      : activePlan
+                        ? `📋 ${activePlan.name}`
+                        : '🎯 自由训练'}
+                  </Text>
+                </View>
                 {todayLog.isCustomOverride && activePlan && !isCompleted && (
                   <Pressable onPress={resetTodayToPlan}>
                     <Text style={styles.resetLink}>恢复原计划</Text>
@@ -150,74 +175,100 @@ export default function TodayScreen() {
                 )}
               </View>
               <Text style={styles.workoutTitle}>{todayLog.title}</Text>
+              <Text style={[styles.workoutMeta, TABULAR_NUMS]}>
+                {isRest
+                  ? '今日休息恢复，不计入漏练'
+                  : `${todayLog.exercises.length} 个动作 · 共 ${progress.totalSets} 组${
+                      progress.totalVolumeKg > 0
+                        ? ` · 已举 ${Math.round(progress.totalVolumeKg)} kg`
+                        : ''
+                    }`}
+              </Text>
             </View>
 
             {!isRest && (
-              <View style={[styles.countChip, isCompleted && styles.countChipDone]}>
-                <Text style={[styles.countChipText, isCompleted && styles.countChipTextDone]}>
-                  {isCompleted ? '已打卡 ✓' : `${progress.completedSets}/${progress.totalSets} 组`}
-                </Text>
-              </View>
+              <ProgressRing
+                progress={isCompleted ? 1 : progress.progressRatio}
+                size={60}
+                strokeWidth={6}
+                trackColor={COLORS.surfaceMuted}
+                progressColor={isCompleted || allSetsDone ? COLORS.success : COLORS.primary}
+              >
+                {isCompleted ? (
+                  <Ionicons name="checkmark-done" size={24} color={COLORS.successDark} />
+                ) : (
+                  <View style={{ alignItems: 'center' }}>
+                    <Text style={[styles.ringBigNum, TABULAR_NUMS]}>
+                      {progress.completedSets}
+                    </Text>
+                    <Text style={[styles.ringSubNum, TABULAR_NUMS]}>/{progress.totalSets}</Text>
+                  </View>
+                )}
+              </ProgressRing>
             )}
           </View>
 
-          {!isRest && progress.totalSets > 0 && (
-            <View style={styles.todayTrack}>
-              <View
-                style={[
-                  styles.todayFill,
-                  isCompleted || allSetsDone ? styles.todayFillDone : null,
-                  { width: `${Math.round(progress.progressRatio * 100)}%` },
-                ]}
-              />
-            </View>
-          )}
-
-          {/* 3-Action Flexible Daily Controls */}
+          {/* Distinct Color-Coded Quick Action Strip */}
           <View style={styles.quickActionsRow}>
             <Pressable
               onPress={() => setSwapOpen(true)}
-              style={({ pressed }) => [styles.actionChip, pressed && styles.actionChipPressed]}
+              style={({ pressed }) => [
+                styles.actionPill,
+                styles.actionSwap,
+                pressed && styles.actionPressed,
+              ]}
             >
-              <Ionicons name="swap-horizontal" size={16} color={COLORS.primaryDark} />
-              <Text style={styles.actionChipText}>换一套练</Text>
+              <Ionicons name="swap-horizontal" size={15} color={COLORS.primaryDark} />
+              <Text style={[styles.actionText, { color: COLORS.primaryDark }]}>换一套练</Text>
             </Pressable>
 
             <Pressable
               onPress={() => setPickerOpen(true)}
-              style={({ pressed }) => [styles.actionChip, pressed && styles.actionChipPressed]}
+              style={({ pressed }) => [
+                styles.actionPill,
+                styles.actionAdd,
+                pressed && styles.actionPressed,
+              ]}
             >
-              <Ionicons name="add-circle-outline" size={16} color={COLORS.primaryDark} />
-              <Text style={styles.actionChipText}>选/加动作</Text>
+              <Ionicons name="add-circle" size={15} color={COLORS.blue} />
+              <Text style={[styles.actionText, { color: COLORS.blue }]}>选/加动作</Text>
             </Pressable>
 
             <Pressable
               onPress={() => setTodayRestDay(!isRest)}
               style={({ pressed }) => [
-                styles.actionChip,
-                isRest && styles.actionChipActive,
-                pressed && styles.actionChipPressed,
+                styles.actionPill,
+                isRest ? styles.actionRestActive : styles.actionRest,
+                pressed && styles.actionPressed,
               ]}
             >
               <Ionicons
-                name={isRest ? 'flash-outline' : 'moon-outline'}
-                size={16}
+                name={isRest ? 'flash' : 'moon'}
+                size={14}
                 color={isRest ? COLORS.white : COLORS.inkSecondary}
               />
-              <Text style={[styles.actionChipText, isRest && { color: COLORS.white }]}>
+              <Text style={[styles.actionText, isRest && { color: COLORS.white }]}>
                 {isRest ? '改为训练' : '今日休息'}
               </Text>
             </Pressable>
           </View>
         </View>
 
-        {/* Body Content: Rest State OR Exercise Cards */}
+        {/* Section Label */}
+        {!isRest && todayLog.exercises.length > 0 && (
+          <View style={styles.sectionHeaderRow}>
+            <Text style={styles.sectionLabel}>今日训练清单</Text>
+            <Text style={styles.sectionHint}>点击 − / + 快速微调重量与次数</Text>
+          </View>
+        )}
+
+        {/* Rest / Empty / Active Workout List */}
         {isRest ? (
           <View style={styles.emptyCard}>
             <SparkyMascot mood="rest" size={96} />
             <Text style={styles.emptyTitle}>今天是休息恢复日</Text>
             <Text style={styles.emptyDesc}>
-              充分休息同样是进步的一部分。如果你今天状态不错想临时加练，随时可以换一套模板或自己挑几个动作！
+              充分休息能让你下次训练状态更猛。如果今天手痒想临时练一会，随时点下面换一套或挑几个动作！
             </Text>
             <View style={styles.emptyBtnRow}>
               <Pressable onPress={() => setSwapOpen(true)} style={styles.secondaryBtn}>
@@ -233,7 +284,7 @@ export default function TodayScreen() {
             <SparkyMascot mood="ready" size={92} />
             <Text style={styles.emptyTitle}>今天还没有安排动作</Text>
             <Text style={styles.emptyDesc}>
-              你可以直接从内置 8 大部位动作库里挑几个想练的，或者一键套用预设训练日！
+              从 8 大部位内置动作库挑选想练的内容，或者直接套用一套经典训练日模板！
             </Text>
             <View style={styles.emptyBtnRow}>
               <Pressable onPress={() => setSwapOpen(true)} style={styles.secondaryBtn}>
@@ -251,6 +302,7 @@ export default function TodayScreen() {
                 key={exLog.id}
                 exerciseLog={exLog}
                 exerciseMeta={exerciseMetaMap.get(exLog.exerciseId)}
+                memory={getExerciseMemory(data.logs, exLog.exerciseId, todayDate)}
                 onToggleSet={(setId) => toggleSetCompleted(exLog.id, setId)}
                 onUpdateSet={(setId, patch) => updateSetValue(exLog.id, setId, patch)}
                 onAddSet={() => addSetToExercise(exLog.id)}
@@ -259,57 +311,53 @@ export default function TodayScreen() {
               />
             ))}
 
-            <Pressable onPress={() => setPickerOpen(true)} style={styles.appendExerciseBtn}>
-              <Ionicons name="add" size={18} color={COLORS.primaryDark} />
+            <Pressable
+              onPress={() => setPickerOpen(true)}
+              style={({ pressed }) => [styles.appendExerciseBtn, pressed && { opacity: 0.85 }]}
+            >
+              <Ionicons name="add-circle-outline" size={18} color={COLORS.primaryDark} />
               <Text style={styles.appendExerciseText}>再加一个动作</Text>
             </Pressable>
           </View>
         )}
       </ScrollView>
 
-      {/* Bottom Sticky Minimalist Check-in CTA */}
+      {/* Floating Tactile Check-In Pill CTA */}
       {!isRest && (
-        <View style={styles.bottomDock}>
-          {isCompleted ? (
-            <Pressable
-              onPress={completeTodayCheckIn}
-              style={({ pressed }) => [
-                styles.checkInBtn,
-                styles.checkInBtnCompleted,
-                pressed && styles.checkInBtnPressed,
-              ]}
-            >
-              <Ionicons name="checkmark-circle" size={22} color={COLORS.white} />
-              <Text style={styles.checkInBtnText}>今日已打卡 ✓（点此查看战报）</Text>
-            </Pressable>
-          ) : (
-            <Pressable
-              onPress={completeTodayCheckIn}
-              style={({ pressed }) => [
-                styles.checkInBtn,
-                allSetsDone && styles.checkInBtnReady,
-                pressed && styles.checkInBtnPressed,
-              ]}
-            >
+        <View style={styles.floatingDock} pointerEvents="box-none">
+          <Pressable
+            onPress={completeTodayCheckIn}
+            style={({ pressed }) => [
+              styles.ctaButton,
+              isCompleted || allSetsDone ? styles.ctaButtonSuccess : styles.ctaButtonPrimary,
+              pressed && styles.ctaButtonPressed,
+            ]}
+          >
+            <View style={styles.ctaIconBadge}>
               <Ionicons
-                name={allSetsDone ? 'trophy' : 'flame'}
-                size={21}
-                color={COLORS.white}
+                name={isCompleted ? 'checkmark-done' : allSetsDone ? 'trophy' : 'flame'}
+                size={20}
+                color={isCompleted || allSetsDone ? COLORS.successDark : COLORS.primaryDark}
               />
-              <View style={{ alignItems: 'center' }}>
-                <Text style={styles.checkInBtnText}>
-                  {allSetsDone ? '全部完成！一键完成今日打卡' : '完成今日打卡'}
-                </Text>
-                {progress.totalSets > 0 && !allSetsDone && (
-                  <Text style={styles.checkInBtnSub}>
-                    {progress.completedSets === 0
-                      ? '可直接点此一键全勾完成打卡'
-                      : `已勾选 ${progress.completedSets}/${progress.totalSets} 组，可随时结算打卡`}
-                  </Text>
-                )}
-              </View>
-            </Pressable>
-          )}
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.ctaTitle}>
+                {isCompleted
+                  ? '今日已打卡 ✓'
+                  : allSetsDone
+                    ? '全部搞定！点击完成今日打卡'
+                    : '完成今日打卡'}
+              </Text>
+              <Text style={styles.ctaSubtitle}>
+                {isCompleted
+                  ? '点击再次查看今日战报 · 仍可继续补录组数'
+                  : progress.completedSets === 0 && progress.totalSets > 0
+                    ? '点击即自动全勾完成并结算 XP 与连击'
+                    : `已完成 ${progress.completedSets}/${progress.totalSets} 组 · 随时可结算打卡`}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.9)" />
+          </Pressable>
         </View>
       )}
 
@@ -355,6 +403,19 @@ export default function TodayScreen() {
   );
 }
 
+const ctaShadow: ViewStyle =
+  Platform.OS === 'web'
+    ? ({
+        boxShadow: '0 10px 26px rgba(21, 29, 44, 0.18)',
+      } as ViewStyle)
+    : {
+        shadowColor: '#151D2C',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.18,
+        shadowRadius: 12,
+        elevation: 6,
+      };
+
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
@@ -370,15 +431,14 @@ const styles = StyleSheet.create({
   loadingText: {
     fontSize: 14,
     color: COLORS.inkSecondary,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   scrollContent: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingTop: 12,
-    paddingBottom: 112,
+    paddingBottom: 110,
   },
-  heroCard: {
-    ...SHADOW_CARD,
+  heroSurface: {
     padding: 16,
     marginBottom: 14,
   },
@@ -386,192 +446,202 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 10,
+    marginBottom: 12,
   },
-  levelBadge: {
-    backgroundColor: COLORS.goldSoft,
+  glassPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(255,255,255,0.2)',
     borderWidth: 1,
-    borderColor: COLORS.goldBorder,
+    borderColor: 'rgba(255,255,255,0.32)',
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 5,
     borderRadius: 999,
   },
-  levelBadgeText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: COLORS.goldDark,
-  },
-  streakBadge: {
-    backgroundColor: COLORS.primarySoft,
+  streakGlassPill: {
+    backgroundColor: 'rgba(21,29,44,0.24)',
     borderWidth: 1,
-    borderColor: COLORS.primaryBorder,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    borderColor: 'rgba(255,255,255,0.22)',
+    paddingHorizontal: 11,
+    paddingVertical: 5,
     borderRadius: 999,
   },
-  streakBadgeText: {
+  glassPillText: {
     fontSize: 12,
     fontWeight: '800',
-    color: COLORS.primaryDark,
+    color: COLORS.white,
   },
   heroMainRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    marginBottom: 12,
+    marginBottom: 14,
   },
   heroCopy: {
     flex: 1,
   },
-  dateText: {
-    fontSize: 12,
+  heroDate: {
+    fontSize: 11,
     fontWeight: '700',
-    color: COLORS.inkMuted,
+    color: 'rgba(255,255,255,0.82)',
+    letterSpacing: 0.4,
   },
-  greetingText: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: COLORS.ink,
+  heroGreeting: {
+    fontSize: 21,
+    fontWeight: '900',
+    color: COLORS.white,
     marginTop: 1,
-    marginBottom: 6,
+    marginBottom: 7,
+    letterSpacing: -0.3,
   },
-  speechBubble: {
-    backgroundColor: COLORS.bg,
+  speechPill: {
+    backgroundColor: 'rgba(255,255,255,0.18)',
     borderRadius: 12,
     paddingHorizontal: 10,
     paddingVertical: 7,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: 'rgba(255,255,255,0.22)',
   },
   speechText: {
     fontSize: 12,
-    color: COLORS.inkSecondary,
+    color: COLORS.white,
     lineHeight: 17,
     fontWeight: '600',
   },
-  xpBarRow: {
+  xpRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     marginBottom: 5,
   },
-  xpLabel: {
+  xpText: {
     fontSize: 11,
-    fontWeight: '700',
-    color: COLORS.inkSecondary,
-  },
-  xpTotal: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: COLORS.inkMuted,
+    fontWeight: '800',
+    color: 'rgba(255,255,255,0.9)',
   },
   xpTrack: {
     height: 8,
     borderRadius: 999,
-    backgroundColor: COLORS.bg,
+    backgroundColor: 'rgba(255,255,255,0.24)',
     overflow: 'hidden',
   },
   xpFill: {
     height: '100%',
     borderRadius: 999,
-    backgroundColor: COLORS.gold,
+    backgroundColor: '#FFE066',
   },
-  workoutHeaderCard: {
+  stageCard: {
     ...SHADOW_CARD,
     padding: 15,
-    marginBottom: 14,
+    marginBottom: 16,
   },
-  workoutTitleRow: {
+  stageTop: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 10,
+    alignItems: 'center',
+    gap: 12,
   },
   sourceRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginBottom: 4,
+    marginBottom: 5,
   },
-  sourceTag: {
-    fontSize: 12,
-    fontWeight: '700',
+  sourcePill: {
+    backgroundColor: COLORS.surfaceMuted,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  sourcePillText: {
+    fontSize: 11,
+    fontWeight: '800',
     color: COLORS.inkSecondary,
   },
   resetLink: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 11,
+    fontWeight: '800',
     color: COLORS.blue,
-    textDecorationLine: 'underline',
   },
   workoutTitle: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '900',
     color: COLORS.ink,
+    letterSpacing: -0.3,
   },
-  countChip: {
-    backgroundColor: COLORS.primarySoft,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: COLORS.primaryBorder,
-  },
-  countChipDone: {
-    backgroundColor: COLORS.successSoft,
-    borderColor: COLORS.successBorder,
-  },
-  countChipText: {
+  workoutMeta: {
     fontSize: 12,
-    fontWeight: '800',
-    color: COLORS.primaryDark,
+    color: COLORS.inkSecondary,
+    fontWeight: '600',
+    marginTop: 4,
   },
-  countChipTextDone: {
-    color: COLORS.successDark,
+  ringBigNum: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: COLORS.ink,
+    lineHeight: 16,
   },
-  todayTrack: {
-    height: 7,
-    borderRadius: 999,
-    backgroundColor: COLORS.bg,
-    overflow: 'hidden',
-    marginTop: 12,
-  },
-  todayFill: {
-    height: '100%',
-    borderRadius: 999,
-    backgroundColor: COLORS.primary,
-  },
-  todayFillDone: {
-    backgroundColor: COLORS.success,
+  ringSubNum: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: COLORS.inkMuted,
+    lineHeight: 12,
   },
   quickActionsRow: {
     flexDirection: 'row',
     gap: 8,
-    marginTop: 13,
+    marginTop: 14,
   },
-  actionChip: {
+  actionPill: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    backgroundColor: COLORS.bg,
-    borderRadius: 12,
+    borderRadius: 13,
     paddingVertical: 9,
-    borderWidth: 1.2,
-    borderColor: COLORS.border,
+    borderWidth: 1,
   },
-  actionChipPressed: {
+  actionSwap: {
     backgroundColor: COLORS.primarySoft,
     borderColor: COLORS.primaryBorder,
   },
-  actionChipActive: {
-    backgroundColor: COLORS.ink,
-    borderColor: COLORS.ink,
+  actionAdd: {
+    backgroundColor: COLORS.blueSoft,
+    borderColor: COLORS.blueBorder,
   },
-  actionChipText: {
+  actionRest: {
+    backgroundColor: COLORS.cardSoft,
+    borderColor: COLORS.border,
+  },
+  actionRestActive: {
+    backgroundColor: COLORS.slateDark,
+    borderColor: COLORS.slateDark,
+  },
+  actionPressed: {
+    transform: [{ scale: 0.97 }],
+    opacity: 0.88,
+  },
+  actionText: {
     fontSize: 12,
     fontWeight: '800',
     color: COLORS.ink,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+    paddingHorizontal: 2,
+  },
+  sectionLabel: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: COLORS.ink,
+  },
+  sectionHint: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: COLORS.inkMuted,
   },
   emptyCard: {
     ...SHADOW_CARD,
@@ -580,7 +650,7 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: '900',
     color: COLORS.ink,
     marginTop: 10,
   },
@@ -631,7 +701,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     paddingVertical: 13,
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1.5,
     borderStyle: 'dashed',
     borderColor: COLORS.primaryBorder,
@@ -643,48 +713,48 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: COLORS.primaryDark,
   },
-  bottomDock: {
+  floatingDock: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 14,
-    backgroundColor: 'rgba(247, 246, 242, 0.96)',
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
+    left: 14,
+    right: 14,
+    bottom: 12,
   },
-  checkInBtn: {
+  ctaButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: COLORS.primary,
-    borderRadius: 18,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
+    gap: 12,
+    borderRadius: 20,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
     borderBottomWidth: 4,
+    ...ctaShadow,
+  },
+  ctaButtonPrimary: {
+    backgroundColor: COLORS.primary,
     borderBottomColor: COLORS.primaryDark,
   },
-  checkInBtnReady: {
+  ctaButtonSuccess: {
     backgroundColor: COLORS.success,
     borderBottomColor: COLORS.successDark,
   },
-  checkInBtnCompleted: {
-    backgroundColor: COLORS.success,
-    borderBottomColor: COLORS.successDark,
-  },
-  checkInBtnPressed: {
+  ctaButtonPressed: {
     transform: [{ translateY: 2 }],
     borderBottomWidth: 2,
   },
-  checkInBtnText: {
+  ctaIconBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 13,
+    backgroundColor: COLORS.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ctaTitle: {
     color: COLORS.white,
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '900',
   },
-  checkInBtnSub: {
+  ctaSubtitle: {
     color: 'rgba(255,255,255,0.88)',
     fontSize: 11,
     fontWeight: '600',
