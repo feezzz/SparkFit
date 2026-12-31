@@ -1,60 +1,77 @@
 import { Platform, type TextStyle, type ViewStyle } from 'react-native';
 import type { ExerciseCategory } from '../types/fitness';
 
+/**
+ * Duolingo-inspired Tactile Toy-Card Design System:
+ * Pure crisp canvas, bold 2px outlines, chunky 4px 3D bottom lips, high-energy candy-athletic hues.
+ */
 export const COLORS = {
-  // Warm editorial canvas & desktop studio backdrop
-  studioBg: '#E6E2D8',
-  bg: '#F4F2EC',
+  studioBg: '#EEF2F5',
+  bg: '#F7F8FA',
   card: '#FFFFFF',
-  cardSoft: '#FAF9F5',
-  surfaceMuted: '#EFECE4',
-  border: '#E7E3D8',
-  borderStrong: '#D5CFC1',
+  cardSoft: '#F7F8FA',
+  surfaceMuted: '#EFEFEF',
+  border: '#E5E5E5',
+  borderStrong: '#CECECE',
 
-  // Primary Flame / Sunset Tangerine
-  primary: '#FF6224',
-  primaryLight: '#FF8647',
-  primaryDark: '#D8430A',
-  primarySoft: '#FFF0E7',
-  primaryBorder: '#FFD0B5',
+  // Duo Feather Green — primary check-in & victory
+  duoGreen: '#58CC02',
+  duoGreenDark: '#46A302',
+  duoGreenSoft: '#E9FBD5',
+  duoGreenBorder: '#A5E86A',
 
-  // Completion Emerald
-  success: '#16B364',
-  successLight: '#34D399',
-  successDark: '#0E8A4B',
-  successSoft: '#E3FCEF',
-  successBorder: '#A7F3D0',
+  // Duo Blaze Orange — flame streak & energy
+  primary: '#FF9600',
+  primaryLight: '#FFB133',
+  primaryDark: '#D97B00',
+  primarySoft: '#FFF3DC',
+  primaryBorder: '#FFD485',
 
-  // Trophy Gold
-  gold: '#F59E0B',
-  goldLight: '#FBBF24',
-  goldDark: '#B45309',
-  goldSoft: '#FEF6DC',
-  goldBorder: '#FDE68A',
+  // Semantic aliases
+  success: '#58CC02',
+  successLight: '#78E026',
+  successDark: '#46A302',
+  successSoft: '#E9FBD5',
+  successBorder: '#A5E86A',
 
-  // Athletic Deep Slate (high-contrast hero accents)
-  slateDark: '#161E2E',
-  slateMid: '#253147',
+  // Duo Sun Gold — XP & crowns
+  gold: '#FFC800',
+  goldLight: '#FFD93B',
+  goldDark: '#CC9900',
+  goldSoft: '#FFF8D6',
+  goldBorder: '#FFE27A',
+
+  // Duo Macaw Blue — plans & actions
+  blue: '#1CB0F6',
+  blueDark: '#1899D6',
+  blueSoft: '#E3F6FF',
+  blueBorder: '#9CE0FF',
+
+  // Duo Beetle Purple — quests & custom items
+  purple: '#CE82FF',
+  purpleDark: '#A560E8',
+  purpleSoft: '#F6EBFF',
+  purpleBorder: '#E2BCFF',
+
+  // Athletic Slate
+  slateDark: '#2B3445',
+  slateMid: '#3E4B63',
   slateSoft: '#EEF2F6',
 
-  blue: '#2563EB',
-  blueSoft: '#E8F0FE',
-  blueBorder: '#BFDBFE',
-  purple: '#7C3AED',
-  purpleSoft: '#F1ECFE',
-  purpleBorder: '#DDD6FE',
+  // Duo Cardinal Red
+  danger: '#FF4B4B',
+  dangerDark: '#DC2626',
+  dangerSoft: '#FFE8E8',
 
-  danger: '#E11D48',
-  dangerSoft: '#FFE4E8',
-
-  ink: '#151D2C',
-  inkSecondary: '#516076',
-  inkMuted: '#8B98AB',
+  ink: '#3C3C3C',
+  inkStrong: '#24292F',
+  inkSecondary: '#777777',
+  inkMuted: '#AFAFAF',
   white: '#FFFFFF',
 } as const;
 
 export const FONT_FAMILY = Platform.select({
-  web: '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+  web: '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Nunito", -apple-system, BlinkMacSystemFont, sans-serif',
   default: undefined,
 });
 
@@ -67,6 +84,7 @@ export interface CategoryMeta {
   label: string;
   shortLabel: string;
   color: string;
+  darkColor: string;
   softBg: string;
   border: string;
   emoji: string;
@@ -77,72 +95,80 @@ export const CATEGORY_LIST: CategoryMeta[] = [
     key: 'chest',
     label: '胸部',
     shortLabel: '胸',
-    color: '#E11D48',
-    softBg: '#FFE4EA',
-    border: '#FECDD3',
+    color: '#FF4B4B',
+    darkColor: '#D93232',
+    softBg: '#FFE8E8',
+    border: '#FFC2C2',
     emoji: '🔥',
   },
   {
     key: 'back',
     label: '背部',
     shortLabel: '背',
-    color: '#2563EB',
-    softBg: '#E4EEFF',
-    border: '#BFDBFE',
+    color: '#1CB0F6',
+    darkColor: '#168DC7',
+    softBg: '#E3F6FF',
+    border: '#A6E2FF',
     emoji: '🪽',
   },
   {
     key: 'legs',
     label: '臀腿',
     shortLabel: '腿',
-    color: '#7C3AED',
-    softBg: '#EFE9FF',
-    border: '#DDD6FE',
+    color: '#A560E8',
+    darkColor: '#8241C4',
+    softBg: '#F4E9FF',
+    border: '#DFC2FF',
     emoji: '⚡',
   },
   {
     key: 'shoulders',
     label: '肩部',
     shortLabel: '肩',
-    color: '#D97706',
-    softBg: '#FEF3D6',
-    border: '#FDE68A',
+    color: '#FF9600',
+    darkColor: '#D97B00',
+    softBg: '#FFF3DC',
+    border: '#FFD485',
     emoji: '🛡️',
   },
   {
     key: 'arms',
     label: '手臂',
     shortLabel: '臂',
-    color: '#DB2777',
-    softBg: '#FCE7F3',
-    border: '#FBCFE8',
+    color: '#F43F8A',
+    darkColor: '#CC276B',
+    softBg: '#FFE8F2',
+    border: '#FFC2DC',
     emoji: '💪',
   },
   {
     key: 'core',
     label: '核心',
     shortLabel: '核心',
-    color: '#0D9488',
-    softBg: '#D8FAF4',
-    border: '#99F6E4',
+    color: '#00CD9C',
+    darkColor: '#00A37C',
+    softBg: '#DFFBF3',
+    border: '#99F0DA',
     emoji: '🎯',
   },
   {
     key: 'cardio',
     label: '有氧',
     shortLabel: '有氧',
-    color: '#EA580C',
-    softBg: '#FFEDE0',
-    border: '#FED7AA',
+    color: '#FF7033',
+    darkColor: '#D9531A',
+    softBg: '#FFEDE5',
+    border: '#FFCBB5',
     emoji: '🏃',
   },
   {
     key: 'stretch',
     label: '拉伸',
     shortLabel: '拉伸',
-    color: '#059669',
-    softBg: '#DAF8EC',
-    border: '#A7F3D0',
+    color: '#58CC02',
+    darkColor: '#46A302',
+    softBg: '#E9FBD5',
+    border: '#B8EC8A',
     emoji: '🌿',
   },
 ];
@@ -156,59 +182,52 @@ export const CATEGORY_MAP: Record<ExerciseCategory, CategoryMeta> = CATEGORY_LIS
 );
 
 export const AVATAR_PRESETS = [
-  { id: 'flame', label: '燃力小火', bg: '#FFF0E7', accent: '#FF6224', emoji: '🔥' },
-  { id: 'bolt', label: '闪电侠', bg: '#FEF3C7', accent: '#D97706', emoji: '⚡' },
-  { id: 'muscle', label: '铁馆猛士', bg: '#DBEAFE', accent: '#2563EB', emoji: '💪' },
-  { id: 'sprout', label: '元气新芽', bg: '#DCFCE7', accent: '#16A34A', emoji: '🌱' },
-  { id: 'star', label: '自律之星', bg: '#EDE9FE', accent: '#7C3AED', emoji: '🌟' },
-  { id: 'cat', label: '健身喵', bg: '#FCE7F3', accent: '#DB2777', emoji: '🐱' },
+  { id: 'flame', label: '燃燃', bg: '#FFF3DC', accent: '#FF9600', emoji: '🔥' },
+  { id: 'bolt', label: '闪电', bg: '#FFF8D6', accent: '#FFC800', emoji: '⚡' },
+  { id: 'muscle', label: '铁馆', bg: '#E3F6FF', accent: '#1CB0F6', emoji: '💪' },
+  { id: 'sprout', label: '元气', bg: '#E9FBD5', accent: '#58CC02', emoji: '🌱' },
+  { id: 'star', label: '自律', bg: '#F6EBFF', accent: '#A560E8', emoji: '🌟' },
+  { id: 'cat', label: '健喵', bg: '#FFE8F2', accent: '#F43F8A', emoji: '🐱' },
 ] as const;
 
 export const WEEKDAY_LABELS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'] as const;
 export const WEEKDAY_SHORT = ['一', '二', '三', '四', '五', '六', '日'] as const;
 
-export const SHADOW_CARD: ViewStyle = {
+/** Signature Duolingo chunky white tactile card (2px outline + 4px 3D bottom lip) */
+export const DUO_CARD: ViewStyle = {
   backgroundColor: COLORS.card,
-  borderRadius: 22,
-  borderWidth: 1,
+  borderRadius: 20,
+  borderWidth: 2,
   borderColor: COLORS.border,
-  borderBottomWidth: 3,
-  borderBottomColor: COLORS.borderStrong,
-  ...(Platform.OS === 'web'
-    ? ({
-        boxShadow: '0 6px 18px rgba(21, 29, 44, 0.05)',
-      } as ViewStyle)
-    : {
-        shadowColor: '#151D2C',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.06,
-        shadowRadius: 10,
-        elevation: 2,
-      }),
+  borderBottomWidth: 4,
+  borderBottomColor: COLORS.border,
 };
+
+/** Backward-compatible alias */
+export const SHADOW_CARD: ViewStyle = DUO_CARD;
 
 export const ELEVATED_HERO_SHADOW: ViewStyle =
   Platform.OS === 'web'
     ? ({
-        boxShadow: '0 14px 28px rgba(255, 98, 36, 0.22)',
+        boxShadow: '0 8px 20px rgba(88, 204, 2, 0.18)',
       } as ViewStyle)
     : {
-        shadowColor: '#FF6224',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.24,
-        shadowRadius: 16,
-        elevation: 6,
+        shadowColor: '#58CC02',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.18,
+        shadowRadius: 12,
+        elevation: 4,
       };
 
 export const SLATE_HERO_SHADOW: ViewStyle =
   Platform.OS === 'web'
     ? ({
-        boxShadow: '0 14px 28px rgba(22, 30, 46, 0.20)',
+        boxShadow: '0 8px 20px rgba(28, 176, 246, 0.2)',
       } as ViewStyle)
     : {
-        shadowColor: '#161E2E',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.22,
-        shadowRadius: 14,
-        elevation: 5,
+        shadowColor: '#1CB0F6',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.18,
+        shadowRadius: 12,
+        elevation: 4,
       };

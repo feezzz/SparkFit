@@ -2,6 +2,12 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { PRESET_EXERCISES } from '../data/presetExercises';
 import { PRESET_PLANS } from '../data/presetPlans';
 import { parseAndValidateBackup, serializeBackup } from '../domain/backup';
+import {
+  computeDailyQuests,
+  computeWeeklyGoalSummary,
+  type DailyQuestSummary,
+  type WeeklyGoalSummary,
+} from '../domain/dailyQuests';
 import { getTodayDateString } from '../domain/dateUtils';
 import { computeGamificationStats, reconcileUnlockedBadges } from '../domain/gamification';
 import {
@@ -11,6 +17,7 @@ import {
   resolveDailyWorkoutLog,
   summarizeLogProgress,
 } from '../domain/planResolver';
+import { getExerciseMemory } from '../domain/workoutMemory';
 import { asyncStorageAdapter, type StorageAdapter } from '../storage/storageAdapter';
 import type {
   AppDataState,
@@ -52,6 +59,8 @@ export interface FitnessContextValue {
   data: AppDataState;
   todayDate: string;
   todayLog: DailyWorkoutLog;
+  dailyQuests: DailyQuestSummary;
+  weeklyGoal: WeeklyGoalSummary;
   stats: GamificationStats;
   activePlan: WorkoutPlan | undefined;
   lastCelebration: CheckInCelebration | null;
@@ -163,6 +172,12 @@ export function FitnessProvider({
     [todayDate, data.logs, data.plans, data.exercises, data.profile]
   );
 
+  const dailyQuests = useMemo(() => computeDailyQuests(todayLog), [todayLog]);
+  const weeklyGoal = useMemo(() => {
+    const activePlanTargetDays = activePlan?.days.filter((day) => !day.isRestDay).length || 3;
+    return computeWeeklyGoalSummary(data.logs, todayDate, activePlanTargetDays);
+  }, [data.logs, todayDate, activePlan]);
+
   const stats = useMemo(
     () => computeGamificationStats(data, todayDate),
     [data, todayDate]
@@ -171,13 +186,16 @@ export function FitnessProvider({
   const mutateTodayLog = useCallback(
     (updater: (current: DailyWorkoutLog, state: AppDataState) => DailyWorkoutLog) => {
       setData((prev) => {
-        const current = resolveDailyWorkoutLog({
-          date: todayDate,
-          logs: prev.logs,
-          plans: prev.plans,
-          exercises: prev.exercises,
-          profile: prev.profile,
-        });
+        // Keep the displayed set IDs on the first edit of an unsaved plan snapshot.
+        const current = prev === data
+          ? todayLog
+          : resolveDailyWorkoutLog({
+              date: todayDate,
+              logs: prev.logs,
+              plans: prev.plans,
+              exercises: prev.exercises,
+              profile: prev.profile,
+            });
         const updated = updater(current, prev);
         const nextState: AppDataState = {
           ...prev,
@@ -193,7 +211,7 @@ export function FitnessProvider({
         };
       });
     },
-    [todayDate]
+    [data, todayDate, todayLog]
   );
 
   const toggleSetCompleted = useCallback(
@@ -288,7 +306,10 @@ export function FitnessProvider({
         const appended = exerciseIds
           .map((id) => byId.get(id))
           .filter((e): e is Exercise => Boolean(e))
-          .map((e) => createExerciseLogFromExercise(e));
+          .map((e) => {
+            const memory = getExerciseMemory(state.logs, e.id, current.date);
+            return createExerciseLogFromExercise(e, undefined, memory);
+          });
 
         const wasRest = current.status === 'rest';
         return {
@@ -324,6 +345,7 @@ export function FitnessProvider({
           plan: sourcePlan,
           planDay,
           exercisesLibrary: prev.exercises,
+          logs: prev.logs,
           isCustomOverride: true,
         });
         return {
@@ -717,6 +739,8 @@ export function FitnessProvider({
       data,
       todayDate,
       todayLog,
+      dailyQuests,
+      weeklyGoal,
       stats,
       activePlan,
       lastCelebration,
@@ -748,6 +772,8 @@ export function FitnessProvider({
       data,
       todayDate,
       todayLog,
+      dailyQuests,
+      weeklyGoal,
       stats,
       activePlan,
       lastCelebration,

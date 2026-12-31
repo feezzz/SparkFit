@@ -11,7 +11,7 @@ import {
 } from '../../src/domain/dateUtils';
 import { summarizeLogProgress } from '../../src/domain/planResolver';
 import { useFitness } from '../../src/store/FitnessContext';
-import { CATEGORY_MAP, COLORS, SHADOW_CARD, TABULAR_NUMS } from '../../src/theme/tokens';
+import { CATEGORY_MAP, COLORS, DUO_CARD, TABULAR_NUMS } from '../../src/theme/tokens';
 
 const WEEK_HEADERS = ['一', '二', '三', '四', '五', '六', '日'];
 
@@ -71,72 +71,61 @@ export default function CalendarScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <View style={styles.header}>
-        <View>
-          <Text style={styles.headerTitle}>打卡日历</Text>
-          <Text style={styles.headerSub}>每一天的坚持都看得见</Text>
-        </View>
+        <Text style={styles.headerTitle}>日历</Text>
         <View style={styles.monthPill}>
-          <Ionicons name="flame" size={13} color={COLORS.primaryDark} />
+          <Ionicons name="flame" size={14} color={COLORS.primaryDark} />
           <Text style={[styles.monthPillText, TABULAR_NUMS]}>本月 {monthCheckInCount} 天</Text>
         </View>
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {/* 3 Medallion KPI Stat Cards */}
+        {/* 3 Chunky Duo Stat Cards */}
         <View style={styles.statsRow}>
-          <View style={[styles.statCard, { borderBottomColor: COLORS.primary }]}>
-            <View style={[styles.statIconWrap, { backgroundColor: COLORS.primarySoft }]}>
-              <Ionicons name="calendar-outline" size={16} color={COLORS.primary} />
-            </View>
-            <Text style={[styles.statValue, TABULAR_NUMS, { color: COLORS.ink }]}>
-              {stats.totalCheckInDays}
-            </Text>
-            <Text style={styles.statLabel}>累计打卡</Text>
+          <View style={[styles.statCard, { borderColor: COLORS.blueBorder, borderBottomColor: COLORS.blue }]}>
+            <Ionicons name="calendar" size={20} color={COLORS.blue} />
+            <Text style={[styles.statNum, TABULAR_NUMS]}>{stats.totalCheckInDays}</Text>
+            <Text style={styles.statTag}>累计</Text>
           </View>
 
-          <View style={[styles.statCard, { borderBottomColor: COLORS.gold }]}>
-            <View style={[styles.statIconWrap, { backgroundColor: COLORS.goldSoft }]}>
-              <Ionicons name="flame" size={16} color={COLORS.goldDark} />
-            </View>
-            <Text style={[styles.statValue, TABULAR_NUMS, { color: COLORS.goldDark }]}>
+          <View style={[styles.statCard, { borderColor: COLORS.primaryBorder, borderBottomColor: COLORS.primary }]}>
+            <Ionicons name="flame" size={20} color={COLORS.primary} />
+            <Text style={[styles.statNum, TABULAR_NUMS, { color: COLORS.primaryDark }]}>
               {stats.currentStreak}
             </Text>
-            <Text style={styles.statLabel}>当前连击</Text>
+            <Text style={styles.statTag}>连击</Text>
           </View>
 
-          <View style={[styles.statCard, { borderBottomColor: COLORS.success }]}>
-            <View style={[styles.statIconWrap, { backgroundColor: COLORS.successSoft }]}>
-              <Ionicons name="trophy" size={16} color={COLORS.successDark} />
-            </View>
-            <Text style={[styles.statValue, TABULAR_NUMS, { color: COLORS.successDark }]}>
+          <View style={[styles.statCard, { borderColor: COLORS.goldBorder, borderBottomColor: COLORS.gold }]}>
+            <Ionicons name="trophy" size={20} color={COLORS.goldDark} />
+            <Text style={[styles.statNum, TABULAR_NUMS, { color: COLORS.goldDark }]}>
               {stats.longestStreak}
             </Text>
-            <Text style={styles.statLabel}>最长连击</Text>
+            <Text style={styles.statTag}>最长</Text>
           </View>
         </View>
 
-        {/* Crisp Month Calendar Card */}
+        {/* Duolingo Flame Calendar */}
         <View style={styles.calendarCard}>
           <View style={styles.calNavRow}>
-            <Pressable onPress={goPrevMonth} style={styles.navIconBtn}>
-              <Ionicons name="chevron-back" size={17} color={COLORS.ink} />
+            <Pressable onPress={goPrevMonth} style={styles.navBtn}>
+              <Ionicons name="chevron-back" size={18} color={COLORS.ink} />
             </Pressable>
-            <Text style={[styles.calMonthTitle, TABULAR_NUMS]}>
-              {viewYear} 年 {viewMonth} 月
+            <Text style={[styles.calTitle, TABULAR_NUMS]}>
+              {viewYear}年{viewMonth}月
             </Text>
-            <View style={styles.navRightGroup}>
-              <Pressable onPress={goToday} style={styles.todayJumpBtn}>
-                <Text style={styles.todayJumpText}>今</Text>
+            <View style={styles.navRight}>
+              <Pressable onPress={goToday} style={styles.todayBtn}>
+                <Text style={styles.todayBtnText}>今</Text>
               </Pressable>
-              <Pressable onPress={goNextMonth} style={styles.navIconBtn}>
-                <Ionicons name="chevron-forward" size={17} color={COLORS.ink} />
+              <Pressable onPress={goNextMonth} style={styles.navBtn}>
+                <Ionicons name="chevron-forward" size={18} color={COLORS.ink} />
               </Pressable>
             </View>
           </View>
 
-          <View style={styles.weekHeaderRow}>
+          <View style={styles.weekRow}>
             {WEEK_HEADERS.map((w) => (
-              <Text key={w} style={styles.weekHeaderText}>
+              <Text key={w} style={styles.weekText}>
                 {w}
               </Text>
             ))}
@@ -145,12 +134,12 @@ export default function CalendarScreen() {
           <View style={styles.gridWrap}>
             {grid.map((cell, idx) => {
               if (!cell.dateStr || !cell.dayNumber) {
-                return <View key={`blank_${idx}`} style={styles.dayCell} />;
+                return <View key={`b_${idx}`} style={styles.dayCell} />;
               }
 
               const log = data.logs[cell.dateStr];
               const isChecked = log?.status === 'completed';
-              const isRestDay = log?.status === 'rest';
+              const isRest = log?.status === 'rest';
               const isToday = cell.dateStr === todayDate;
               const isSelected = cell.dateStr === selectedDate;
 
@@ -162,11 +151,11 @@ export default function CalendarScreen() {
                 >
                   <View
                     style={[
-                      styles.dayCircle,
-                      isChecked && styles.dayCircleChecked,
-                      isRestDay && !isChecked && styles.dayCircleRest,
-                      isToday && !isChecked && styles.dayCircleToday,
-                      isSelected && styles.dayCircleSelected,
+                      styles.dayTile,
+                      isChecked && styles.dayTileChecked,
+                      isRest && !isChecked && styles.dayTileRest,
+                      isToday && !isChecked && styles.dayTileToday,
+                      isSelected && styles.dayTileSelected,
                     ]}
                   >
                     <Text
@@ -179,62 +168,40 @@ export default function CalendarScreen() {
                     >
                       {cell.dayNumber}
                     </Text>
-                    {isChecked && (
-                      <Ionicons name="flame" size={9} color="#FFE066" style={{ marginTop: -1 }} />
-                    )}
+                    {isChecked && <Ionicons name="flame" size={9} color="#FFF3DC" />}
                   </View>
                 </Pressable>
               );
             })}
           </View>
-
-          <View style={styles.legendRow}>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendDot, { backgroundColor: COLORS.primary }]} />
-              <Text style={styles.legendText}>已打卡</Text>
-            </View>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendDot, { backgroundColor: '#CBD5E1' }]} />
-              <Text style={styles.legendText}>休息日</Text>
-            </View>
-            <View style={styles.legendItem}>
-              <View
-                style={[
-                  styles.legendDot,
-                  { backgroundColor: COLORS.primarySoft, borderWidth: 1.5, borderColor: COLORS.primary },
-                ]}
-              />
-              <Text style={styles.legendText}>今天</Text>
-            </View>
-          </View>
         </View>
 
-        {/* Selected Date Detail Card */}
+        {/* Crisp Selected Day Card */}
         <View style={styles.detailCard}>
-          <View style={styles.detailHeader}>
+          <View style={styles.detailTop}>
             <Text style={styles.detailDate}>{formatFriendlyDate(selectedDate)}</Text>
             <View
               style={[
-                styles.statusBadge,
+                styles.statusChip,
                 selectedLog?.status === 'completed'
-                  ? styles.statusBadgeDone
+                  ? styles.chipDone
                   : selectedLog?.status === 'rest'
-                    ? styles.statusBadgeRest
-                    : styles.statusBadgeEmpty,
+                    ? styles.chipRest
+                    : styles.chipNone,
               ]}
             >
               <Text
                 style={[
-                  styles.statusBadgeText,
+                  styles.statusChipText,
                   selectedLog?.status === 'completed'
-                    ? { color: COLORS.successDark }
+                    ? { color: COLORS.duoGreenDark }
                     : { color: COLORS.inkSecondary },
                 ]}
               >
                 {selectedLog?.status === 'completed'
-                  ? '✅ 已打卡'
+                  ? '✓ 已打卡'
                   : selectedLog?.status === 'rest'
-                    ? '😴 休息日'
+                    ? '🌙 休息'
                     : '未打卡'}
               </Text>
             </View>
@@ -243,88 +210,74 @@ export default function CalendarScreen() {
           {selectedLog && selectedLog.status === 'completed' && selectedSummary ? (
             <>
               <Text style={styles.detailTitle}>{selectedLog.title}</Text>
-              <View style={styles.summaryPillsRow}>
-                <View style={styles.summaryPill}>
-                  <Ionicons name="checkmark-done" size={13} color={COLORS.successDark} />
-                  <Text style={[styles.summaryPillText, TABULAR_NUMS]}>
-                    {selectedSummary.completedSets}/{selectedSummary.totalSets} 组
+              <View style={styles.kpiRow}>
+                <View style={styles.kpiPill}>
+                  <Text style={[styles.kpiText, TABULAR_NUMS]}>
+                    ✓ {selectedSummary.completedSets}/{selectedSummary.totalSets} 组
                   </Text>
                 </View>
                 {selectedSummary.totalVolumeKg > 0 && (
-                  <View style={styles.summaryPill}>
-                    <Ionicons name="barbell-outline" size={13} color={COLORS.primaryDark} />
-                    <Text style={[styles.summaryPillText, TABULAR_NUMS]}>
-                      总容量 {Math.round(selectedSummary.totalVolumeKg)} kg
+                  <View style={styles.kpiPill}>
+                    <Text style={[styles.kpiText, TABULAR_NUMS]}>
+                      🏋️ {Math.round(selectedSummary.totalVolumeKg)} kg
                     </Text>
                   </View>
                 )}
                 {selectedSummary.totalDurationSec > 0 && (
-                  <View style={styles.summaryPill}>
-                    <Ionicons name="time-outline" size={13} color={COLORS.blue} />
-                    <Text style={[styles.summaryPillText, TABULAR_NUMS]}>
-                      {formatDurationLabel(selectedSummary.totalDurationSec)}
+                  <View style={styles.kpiPill}>
+                    <Text style={[styles.kpiText, TABULAR_NUMS]}>
+                      ⏱ {formatDurationLabel(selectedSummary.totalDurationSec)}
                     </Text>
                   </View>
                 )}
               </View>
 
-              <View style={styles.detailExercisesList}>
+              <View style={styles.exList}>
                 {selectedLog.exercises.map((ex) => {
                   const cat = CATEGORY_MAP[ex.category];
-                  const doneSets = ex.sets.filter((s) => s.completed);
                   return (
-                    <View key={ex.id} style={styles.detailExItem}>
-                      <View style={[styles.detailExStripe, { backgroundColor: cat.color }]} />
-                      <View style={{ flex: 1 }}>
-                        <View style={styles.detailExHead}>
-                          <Text style={styles.detailExName}>
-                            {cat.emoji} {ex.exerciseName}
-                          </Text>
-                          <Text style={[styles.detailExCount, TABULAR_NUMS]}>
-                            {doneSets.length}/{ex.sets.length} 组
-                          </Text>
-                        </View>
-                        <View style={styles.setChipsRow}>
-                          {ex.sets.map((s, idx) => (
-                            <View
-                              key={s.id}
-                              style={[styles.setMiniChip, s.completed && styles.setMiniChipDone]}
+                    <View key={ex.id} style={styles.exCard}>
+                      <View style={styles.exHead}>
+                        <Text style={styles.exName}>
+                          {cat.emoji} {ex.exerciseName}
+                        </Text>
+                        <Text style={[styles.exCount, TABULAR_NUMS]}>
+                          {ex.sets.filter((s) => s.completed).length}/{ex.sets.length}
+                        </Text>
+                      </View>
+                      <View style={styles.setChips}>
+                        {ex.sets.map((s) => (
+                          <View
+                            key={s.id}
+                            style={[styles.setPill, s.completed && styles.setPillDone]}
+                          >
+                            <Text
+                              style={[
+                                styles.setPillText,
+                                TABULAR_NUMS,
+                                s.completed && styles.setPillTextDone,
+                              ]}
                             >
-                              <Text
-                                style={[
-                                  styles.setMiniText,
-                                  TABULAR_NUMS,
-                                  s.completed && styles.setMiniTextDone,
-                                ]}
-                              >
-                                {idx + 1}:{' '}
-                                {ex.metricType === 'duration'
-                                  ? formatDurationLabel(s.durationSec ?? 0)
-                                  : `${s.weightKg ?? 0}kg×${s.reps ?? 0}`}
-                              </Text>
-                            </View>
-                          ))}
-                        </View>
+                              {ex.metricType === 'duration'
+                                ? formatDurationLabel(s.durationSec ?? 0)
+                                : `${s.weightKg ?? 0}×${s.reps ?? 0}`}
+                            </Text>
+                          </View>
+                        ))}
                       </View>
                     </View>
                   );
                 })}
               </View>
             </>
-          ) : selectedLog?.status === 'rest' ? (
-            <Text style={styles.emptyDetailText}>这一天安排了休息与恢复，养精蓄锐！</Text>
+          ) : selectedDate === todayDate && selectedLog?.status !== 'rest' ? (
+            <Pressable onPress={() => router.push('/(tabs)')} style={styles.goBtn}>
+              <Text style={styles.goBtnText}>去打卡 →</Text>
+            </Pressable>
           ) : (
-            <View>
-              <Text style={styles.emptyDetailText}>这一天还没有打卡记录。</Text>
-              {selectedDate === todayDate && (
-                <Pressable
-                  onPress={() => router.push('/(tabs)')}
-                  style={styles.goTodayBtn}
-                >
-                  <Text style={styles.goTodayBtnText}>去「今日」开始打卡 →</Text>
-                </Pressable>
-              )}
-            </View>
+            <Text style={styles.emptyText}>
+              {selectedLog?.status === 'rest' ? '休息充电中 🌙' : '暂无记录'}
+            </Text>
           )}
         </View>
       </ScrollView>
@@ -341,36 +294,29 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 10,
   },
   headerTitle: {
-    fontSize: 23,
+    fontSize: 24,
     fontWeight: '900',
-    color: COLORS.ink,
-    letterSpacing: -0.3,
-  },
-  headerSub: {
-    fontSize: 12,
-    color: COLORS.inkSecondary,
-    marginTop: 2,
-    fontWeight: '600',
+    color: COLORS.inkStrong,
   },
   monthPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     backgroundColor: COLORS.primarySoft,
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: COLORS.primaryBorder,
     paddingHorizontal: 11,
-    paddingVertical: 6,
+    paddingVertical: 5,
     borderRadius: 999,
   },
   monthPillText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '900',
     color: COLORS.primaryDark,
   },
   content: {
@@ -379,36 +325,28 @@ const styles = StyleSheet.create({
   },
   statsRow: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 9,
     marginBottom: 14,
   },
   statCard: {
-    ...SHADOW_CARD,
+    ...DUO_CARD,
     flex: 1,
-    paddingVertical: 13,
-    paddingHorizontal: 8,
+    paddingVertical: 12,
     alignItems: 'center',
+    gap: 2,
   },
-  statIconWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 6,
-  },
-  statValue: {
+  statNum: {
     fontSize: 22,
     fontWeight: '900',
+    color: COLORS.inkStrong,
   },
-  statLabel: {
+  statTag: {
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '800',
     color: COLORS.inkSecondary,
-    marginTop: 2,
   },
   calendarCard: {
-    ...SHADOW_CARD,
+    ...DUO_CARD,
     padding: 14,
     marginBottom: 14,
   },
@@ -418,46 +356,50 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 12,
   },
-  navIconBtn: {
+  navBtn: {
     width: 34,
     height: 34,
     borderRadius: 11,
     backgroundColor: COLORS.bg,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  navRightGroup: {
+  navRight: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  todayJumpBtn: {
+  todayBtn: {
     width: 34,
     height: 34,
     borderRadius: 11,
     backgroundColor: COLORS.primarySoft,
+    borderWidth: 1.5,
+    borderColor: COLORS.primaryBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  todayJumpText: {
+  todayBtnText: {
     fontSize: 13,
     fontWeight: '900',
     color: COLORS.primaryDark,
   },
-  calMonthTitle: {
+  calTitle: {
     fontSize: 16,
     fontWeight: '900',
-    color: COLORS.ink,
+    color: COLORS.inkStrong,
   },
-  weekHeaderRow: {
+  weekRow: {
     flexDirection: 'row',
     marginBottom: 6,
   },
-  weekHeaderText: {
+  weekText: {
     flex: 1,
     textAlign: 'center',
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '900',
     color: COLORS.inkMuted,
   },
   gridWrap: {
@@ -471,33 +413,33 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 2,
   },
-  dayCircle: {
+  dayTile: {
     width: 38,
     height: 38,
     borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dayCircleChecked: {
+  dayTileChecked: {
     backgroundColor: COLORS.primary,
-    borderBottomWidth: 2.5,
+    borderBottomWidth: 3,
     borderBottomColor: COLORS.primaryDark,
   },
-  dayCircleRest: {
-    backgroundColor: '#E2E8F0',
+  dayTileRest: {
+    backgroundColor: '#E8ECF2',
   },
-  dayCircleToday: {
+  dayTileToday: {
     borderWidth: 2,
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.primarySoft,
+    borderColor: COLORS.blue,
+    backgroundColor: COLORS.blueSoft,
   },
-  dayCircleSelected: {
+  dayTileSelected: {
     borderWidth: 2.5,
-    borderColor: COLORS.ink,
+    borderColor: COLORS.inkStrong,
   },
   dayNum: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '800',
     color: COLORS.ink,
   },
   dayNumChecked: {
@@ -506,168 +448,136 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   dayNumToday: {
-    color: COLORS.primaryDark,
+    color: COLORS.blueDark,
     fontWeight: '900',
   },
-  legendRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 18,
-    marginTop: 10,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: '#F2EFE8',
-  },
-  legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  legendDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 4,
-  },
-  legendText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: COLORS.inkSecondary,
-  },
   detailCard: {
-    ...SHADOW_CARD,
+    ...DUO_CARD,
     padding: 15,
   },
-  detailHeader: {
+  detailTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 8,
   },
   detailDate: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '900',
-    color: COLORS.ink,
+    color: COLORS.inkStrong,
   },
-  statusBadge: {
+  statusChip: {
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
   },
-  statusBadgeDone: {
-    backgroundColor: COLORS.successSoft,
+  chipDone: {
+    backgroundColor: COLORS.duoGreenSoft,
   },
-  statusBadgeRest: {
-    backgroundColor: '#E2E8F0',
+  chipRest: {
+    backgroundColor: '#E8ECF2',
   },
-  statusBadgeEmpty: {
-    backgroundColor: COLORS.surfaceMuted,
+  chipNone: {
+    backgroundColor: COLORS.bg,
   },
-  statusBadgeText: {
+  statusChipText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '900',
   },
   detailTitle: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '900',
-    color: COLORS.ink,
+    color: COLORS.inkStrong,
     marginBottom: 10,
   },
-  summaryPillsRow: {
+  kpiRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 7,
+    gap: 6,
     marginBottom: 12,
   },
-  summaryPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: COLORS.cardSoft,
+  kpiPill: {
+    backgroundColor: COLORS.bg,
     borderRadius: 10,
     paddingHorizontal: 9,
     paddingVertical: 5,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: COLORS.border,
   },
-  summaryPillText: {
+  kpiText: {
     fontSize: 12,
     fontWeight: '800',
-    color: COLORS.ink,
+    color: COLORS.inkStrong,
   },
-  detailExercisesList: {
-    gap: 9,
+  exList: {
+    gap: 8,
   },
-  detailExItem: {
-    flexDirection: 'row',
-    gap: 10,
-    backgroundColor: COLORS.cardSoft,
+  exCard: {
+    backgroundColor: COLORS.bg,
     borderRadius: 14,
-    padding: 11,
-    borderWidth: 1,
+    padding: 10,
+    borderWidth: 1.5,
     borderColor: COLORS.border,
   },
-  detailExStripe: {
-    width: 4,
-    borderRadius: 2,
-  },
-  detailExHead: {
+  exHead: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 7,
+    marginBottom: 6,
   },
-  detailExName: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: COLORS.ink,
+  exName: {
+    fontSize: 13,
+    fontWeight: '900',
+    color: COLORS.inkStrong,
   },
-  detailExCount: {
+  exCount: {
     fontSize: 11,
-    fontWeight: '800',
-    color: COLORS.successDark,
+    fontWeight: '900',
+    color: COLORS.duoGreenDark,
   },
-  setChipsRow: {
+  setChips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 5,
   },
-  setMiniChip: {
+  setPill: {
     backgroundColor: COLORS.white,
     borderRadius: 8,
     paddingHorizontal: 7,
-    paddingVertical: 4,
-    borderWidth: 1,
+    paddingVertical: 3,
+    borderWidth: 1.5,
     borderColor: COLORS.border,
   },
-  setMiniChipDone: {
-    backgroundColor: COLORS.successSoft,
-    borderColor: COLORS.successBorder,
+  setPillDone: {
+    backgroundColor: COLORS.duoGreenSoft,
+    borderColor: COLORS.duoGreenBorder,
   },
-  setMiniText: {
+  setPillText: {
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '800',
     color: COLORS.inkMuted,
   },
-  setMiniTextDone: {
-    color: COLORS.successDark,
+  setPillTextDone: {
+    color: COLORS.duoGreenDark,
   },
-  emptyDetailText: {
-    fontSize: 13,
-    color: COLORS.inkSecondary,
-    paddingVertical: 6,
-  },
-  goTodayBtn: {
-    marginTop: 10,
-    backgroundColor: COLORS.primarySoft,
-    borderRadius: 13,
+  goBtn: {
+    marginTop: 6,
+    backgroundColor: COLORS.duoGreen,
+    borderRadius: 14,
     paddingVertical: 11,
     alignItems: 'center',
-    borderWidth: 1.2,
-    borderColor: COLORS.primaryBorder,
+    borderBottomWidth: 4,
+    borderBottomColor: COLORS.duoGreenDark,
   },
-  goTodayBtnText: {
+  goBtnText: {
+    color: COLORS.white,
+    fontSize: 14,
+    fontWeight: '900',
+  },
+  emptyText: {
     fontSize: 13,
-    fontWeight: '800',
-    color: COLORS.primaryDark,
+    fontWeight: '700',
+    color: COLORS.inkMuted,
+    paddingVertical: 4,
   },
 });

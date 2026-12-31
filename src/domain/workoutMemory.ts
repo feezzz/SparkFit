@@ -1,12 +1,29 @@
 import type { DailyWorkoutLog } from '../types/fitness';
 import { addDays, getWeekdayIndexMon0 } from './dateUtils';
-import { summarizeLogProgress } from './planResolver';
 
 export interface ExerciseMemorySnapshot {
   lastDate: string;
   lastSets: Array<{ weightKg?: number; reps?: number; durationSec?: number }>;
   bestWeightKg: number;
   lastTotalVolumeKg: number;
+}
+
+function calcSetsStats(exercises: DailyWorkoutLog['exercises']): {
+  completedSets: number;
+  totalVolumeKg: number;
+} {
+  let completedSets = 0;
+  let totalVolumeKg = 0;
+  for (const ex of exercises) {
+    for (const s of ex.sets) {
+      if (!s.completed) continue;
+      completedSets += 1;
+      if (ex.metricType === 'strength') {
+        totalVolumeKg += Math.max(0, s.weightKg ?? 0) * Math.max(0, s.reps ?? 0);
+      }
+    }
+  }
+  return { completedSets, totalVolumeKg };
 }
 
 export function getExerciseMemory(
@@ -36,7 +53,6 @@ export function getExerciseMemory(
 
   if (!latest) return null;
 
-  // A plan can include the same exercise more than once. Keep all blocks in workout order.
   const exercises = latest.exercises.filter((exercise) => exercise.exerciseId === exerciseId);
   const lastSets = exercises.flatMap((exercise) =>
     exercise.sets
@@ -52,7 +68,7 @@ export function getExerciseMemory(
     lastDate: latest.date,
     lastSets,
     bestWeightKg,
-    lastTotalVolumeKg: summarizeLogProgress({ ...latest, exercises }).totalVolumeKg,
+    lastTotalVolumeKg: calcSetsStats(exercises).totalVolumeKg,
   };
 }
 
@@ -79,7 +95,7 @@ export function getTrailing7DaysActivity(
       return { date, shortLabel, status, completedSets: 0, volumeKg: 0 };
     }
 
-    const { completedSets, totalVolumeKg } = summarizeLogProgress(log);
+    const { completedSets, totalVolumeKg } = calcSetsStats(log.exercises);
     return { date, shortLabel, status: log.status, completedSets, volumeKg: totalVolumeKg };
   });
 }

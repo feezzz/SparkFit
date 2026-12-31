@@ -9,6 +9,7 @@ import type {
   WorkoutSetLog,
 } from '../types/fitness';
 import { getWeekdayIndexMon0 } from './dateUtils';
+import { getExerciseMemory, type ExerciseMemorySnapshot } from './workoutMemory';
 
 let idCounter = 0;
 export function createId(prefix: string): string {
@@ -20,21 +21,25 @@ export function createId(prefix: string): string {
 
 export function createExerciseLogFromExercise(
   exercise: Exercise,
-  overrides?: Partial<PlanExerciseItem>
+  overrides?: Partial<PlanExerciseItem>,
+  memory?: ExerciseMemorySnapshot | null
 ): WorkoutExerciseLog {
   const setCount = Math.max(1, overrides?.targetSets ?? exercise.defaultSets ?? 3);
-  const sets: WorkoutSetLog[] = Array.from({ length: setCount }, () => {
+  const lastSets = memory?.lastSets;
+  const sets: WorkoutSetLog[] = Array.from({ length: setCount }, (_, index) => {
+    const previous = lastSets?.length ? lastSets[Math.min(index, lastSets.length - 1)] : undefined;
     if (exercise.metricType === 'duration') {
       return {
         id: createId('set'),
-        durationSec: overrides?.targetDurationSec ?? exercise.defaultDurationSec ?? 60,
+        durationSec:
+          previous?.durationSec ?? overrides?.targetDurationSec ?? exercise.defaultDurationSec ?? 60,
         completed: false,
       };
     }
     return {
       id: createId('set'),
-      weightKg: overrides?.targetWeightKg ?? exercise.defaultWeightKg ?? 0,
-      reps: overrides?.targetReps ?? exercise.defaultReps ?? 12,
+      weightKg: previous?.weightKg ?? overrides?.targetWeightKg ?? exercise.defaultWeightKg ?? 0,
+      reps: previous?.reps ?? overrides?.targetReps ?? exercise.defaultReps ?? 12,
       completed: false,
     };
   });
@@ -73,9 +78,10 @@ export function buildDailyLogFromPlanDay(params: {
   plan?: WorkoutPlan;
   planDay?: PlanDay;
   exercisesLibrary: Exercise[];
+  logs?: Record<string, DailyWorkoutLog>;
   isCustomOverride?: boolean;
 }): DailyWorkoutLog {
-  const { date, plan, planDay, exercisesLibrary, isCustomOverride = false } = params;
+  const { date, plan, planDay, exercisesLibrary, logs, isCustomOverride = false } = params;
   const exerciseById = new Map(exercisesLibrary.map((e) => [e.id, e]));
 
   if (!planDay) {
@@ -104,7 +110,8 @@ export function buildDailyLogFromPlanDay(params: {
   for (const item of planDay.exercises) {
     const ex = exerciseById.get(item.exerciseId);
     if (!ex) continue;
-    exerciseLogs.push(createExerciseLogFromExercise(ex, item));
+    const memory = logs ? getExerciseMemory(logs, ex.id, date) : null;
+    exerciseLogs.push(createExerciseLogFromExercise(ex, item, memory));
   }
 
   return {
@@ -143,6 +150,7 @@ export function resolveDailyWorkoutLog(params: {
     plan: activePlan,
     planDay,
     exercisesLibrary: exercises,
+    logs,
     isCustomOverride: false,
   });
 }

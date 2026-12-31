@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { formatDurationLabel } from '../domain/dateUtils';
 import type { ExerciseMemorySnapshot } from '../domain/workoutMemory';
-import { CATEGORY_MAP, COLORS, SHADOW_CARD, TABULAR_NUMS } from '../theme/tokens';
+import { CATEGORY_MAP, COLORS, DUO_CARD, TABULAR_NUMS } from '../theme/tokens';
 import type { Exercise, WorkoutExerciseLog } from '../types/fitness';
 import { ProgressRing } from './ProgressRing';
 
@@ -51,7 +51,7 @@ function StepperInput({
         style={({ pressed }) => [styles.stepBtn, pressed && styles.stepBtnPressed]}
         hitSlop={4}
       >
-        <Ionicons name="remove" size={13} color={completed ? COLORS.successDark : COLORS.inkSecondary} />
+        <Ionicons name="remove" size={14} color={completed ? COLORS.duoGreenDark : COLORS.inkSecondary} />
       </Pressable>
 
       <TextInput
@@ -73,7 +73,7 @@ function StepperInput({
         style={({ pressed }) => [styles.stepBtn, pressed && styles.stepBtnPressed]}
         hitSlop={4}
       >
-        <Ionicons name="add" size={13} color={completed ? COLORS.successDark : COLORS.inkSecondary} />
+        <Ionicons name="add" size={14} color={completed ? COLORS.duoGreenDark : COLORS.inkSecondary} />
       </Pressable>
     </View>
   );
@@ -102,213 +102,191 @@ export function ExerciseCard({
 
   return (
     <View style={[styles.card, allDone && styles.cardDone]}>
-      {/* Left colored category accent ribbon */}
-      <View
-        style={[
-          styles.accentStripe,
-          { backgroundColor: allDone ? COLORS.success : category.color },
-        ]}
-      />
+      {/* Crisp Duo Header */}
+      <View style={styles.headerRow}>
+        <ProgressRing
+          progress={ratio}
+          size={42}
+          strokeWidth={5}
+          trackColor={allDone ? COLORS.duoGreenSoft : category.softBg}
+          progressColor={allDone ? COLORS.duoGreen : category.color}
+        >
+          {allDone ? (
+            <Ionicons name="checkmark" size={20} color={COLORS.duoGreenDark} />
+          ) : (
+            <Text style={[styles.ringText, TABULAR_NUMS, { color: category.color }]}>
+              {completedCount}/{totalCount}
+            </Text>
+          )}
+        </ProgressRing>
 
-      <View style={styles.cardBody}>
-        {/* Header */}
-        <View style={styles.headerRow}>
-          <ProgressRing
-            progress={ratio}
-            size={42}
-            strokeWidth={4.5}
-            trackColor={allDone ? COLORS.successSoft : category.softBg}
-            progressColor={allDone ? COLORS.success : category.color}
-          >
-            {allDone ? (
-              <Ionicons name="checkmark" size={18} color={COLORS.successDark} />
-            ) : (
-              <Text style={[styles.ringText, TABULAR_NUMS, { color: category.color }]}>
-                {completedCount}/{totalCount}
+        <View style={styles.titleBlock}>
+          <Text style={styles.exerciseName} numberOfLines={1}>
+            {exerciseLog.exerciseName}
+          </Text>
+          <View style={styles.chipsRow}>
+            <View style={[styles.catPill, { backgroundColor: category.softBg }]}>
+              <Text style={[styles.catText, { color: category.darkColor }]}>
+                {category.emoji} {category.shortLabel}
               </Text>
-            )}
-          </ProgressRing>
-
-          <View style={styles.titleBlock}>
-            <View style={styles.badgeRow}>
-              <View
-                style={[
-                  styles.catPill,
-                  { backgroundColor: category.softBg, borderColor: category.border },
-                ]}
-              >
-                <Text style={[styles.catText, { color: category.color }]}>
-                  {category.emoji} {category.label}
+            </View>
+            {memory && memory.lastSets.length > 0 && (
+              <View style={styles.prChip}>
+                <Text style={[styles.prChipText, TABULAR_NUMS]}>
+                  {isDuration
+                    ? `上次 ${formatDurationLabel(memory.lastSets[0].durationSec ?? 0)}`
+                    : `🏆 ${memory.bestWeightKg}kg`}
                 </Text>
               </View>
-              {exerciseMeta?.equipment ? (
-                <Text style={styles.equipmentText}>{exerciseMeta.equipment}</Text>
-              ) : null}
-              {allDone && (
-                <View style={styles.doneRibbon}>
-                  <Text style={styles.doneRibbonText}>已完成</Text>
-                </View>
-              )}
-            </View>
-            <Text style={styles.exerciseName}>{exerciseLog.exerciseName}</Text>
-            {memory && memory.lastSets.length > 0 && (
-              <Text style={[styles.memoryHint, TABULAR_NUMS]} numberOfLines={1}>
-                {isDuration
-                  ? `📈 上次 ${formatDurationLabel(memory.lastSets[0].durationSec ?? 0)}`
-                  : `📈 上次 ${memory.lastSets[0].weightKg ?? 0}kg×${memory.lastSets[0].reps ?? 0}${
-                      memory.bestWeightKg > 0 ? ` · 最高 ${memory.bestWeightKg}kg` : ''
-                    }`}
-              </Text>
             )}
           </View>
+        </View>
 
-          <View style={styles.headerActions}>
-            {exerciseMeta?.tips ? (
-              <Pressable
-                onPress={() => setShowTips((v) => !v)}
-                style={[styles.iconBtn, showTips && styles.iconBtnActive]}
-                accessibilityLabel="查看动作要点"
-              >
-                <Ionicons
-                  name={showTips ? 'bulb' : 'bulb-outline'}
-                  size={16}
-                  color={showTips ? COLORS.goldDark : COLORS.inkMuted}
-                />
-              </Pressable>
-            ) : null}
+        <View style={styles.headerActions}>
+          {exerciseMeta?.tips ? (
             <Pressable
-              onPress={onRemoveExercise}
-              style={styles.iconBtn}
-              accessibilityLabel="从今日移除该动作"
+              onPress={() => setShowTips((v) => !v)}
+              style={[styles.iconBtn, showTips && styles.iconBtnActive]}
+              accessibilityLabel="动作要点"
             >
-              <Ionicons name="trash-outline" size={16} color={COLORS.inkMuted} />
+              <Ionicons
+                name={showTips ? 'bulb' : 'bulb-outline'}
+                size={16}
+                color={showTips ? COLORS.goldDark : COLORS.inkMuted}
+              />
             </Pressable>
-          </View>
+          ) : null}
+          <Pressable
+            onPress={onRemoveExercise}
+            style={styles.iconBtn}
+            accessibilityLabel="移除动作"
+          >
+            <Ionicons name="close" size={17} color={COLORS.inkMuted} />
+          </Pressable>
         </View>
+      </View>
 
-        {showTips && exerciseMeta?.tips ? (
-          <View style={styles.tipsBox}>
-            <Text style={styles.tipsText}>💡 {exerciseMeta.tips}</Text>
-          </View>
-        ) : null}
-
-        {/* Compact Table Header */}
-        <View style={styles.tableHeader}>
-          <Text style={[styles.colHeader, styles.colSet]}>组</Text>
-          {isDuration ? (
-            <Text style={[styles.colHeader, styles.colDuration]}>
-              时长（{useMinutes ? '分钟' : '秒'}）
-            </Text>
-          ) : (
-            <>
-              <Text style={[styles.colHeader, styles.colNum]}>重量 (kg)</Text>
-              <Text style={[styles.colHeader, styles.colNum]}>次数</Text>
-            </>
-          )}
-          <Text style={[styles.colHeader, styles.colCheck]}>打卡</Text>
+      {showTips && exerciseMeta?.tips ? (
+        <View style={styles.tipsBox}>
+          <Text style={styles.tipsText}>💡 {exerciseMeta.tips}</Text>
         </View>
+      ) : null}
 
-        {/* Tactile Set Rows */}
-        <View style={styles.setsContainer}>
-          {exerciseLog.sets.map((s, idx) => (
-            <View key={s.id} style={[styles.setRow, s.completed && styles.setRowDone]}>
-              <View style={styles.colSet}>
-                <View style={[styles.setIndexBadge, s.completed && styles.setIndexBadgeDone]}>
-                  <Text
-                    style={[
-                      styles.setIndexText,
-                      TABULAR_NUMS,
-                      s.completed && styles.setIndexTextDone,
-                    ]}
-                  >
-                    {idx + 1}
-                  </Text>
-                </View>
-              </View>
+      {/* Minimal Header Labels */}
+      <View style={styles.tableHeader}>
+        <Text style={[styles.colHeader, styles.colSet]}>#</Text>
+        {isDuration ? (
+          <Text style={[styles.colHeader, styles.colDuration]}>
+            {useMinutes ? '分钟' : '秒'}
+          </Text>
+        ) : (
+          <>
+            <Text style={[styles.colHeader, styles.colNum]}>KG</Text>
+            <Text style={[styles.colHeader, styles.colNum]}>次数</Text>
+          </>
+        )}
+        <Text style={[styles.colHeader, styles.colCheck]}>✓</Text>
+      </View>
 
-              {isDuration ? (
-                <View style={styles.colDuration}>
-                  <StepperInput
-                    value={
-                      useMinutes
-                        ? Math.round((s.durationSec ?? 60) / 60)
-                        : Math.round(s.durationSec ?? 60)
-                    }
-                    step={useMinutes ? 1 : 15}
-                    min={1}
-                    completed={s.completed}
-                    onChange={(next) =>
-                      onUpdateSet(s.id, {
-                        durationSec: useMinutes ? next * 60 : next,
-                      })
-                    }
-                  />
-                </View>
-              ) : (
-                <>
-                  <View style={styles.colNum}>
-                    <StepperInput
-                      value={s.weightKg ?? 0}
-                      step={2.5}
-                      min={0}
-                      isDecimal
-                      completed={s.completed}
-                      onChange={(next) => onUpdateSet(s.id, { weightKg: next })}
-                    />
-                  </View>
-                  <View style={styles.colNum}>
-                    <StepperInput
-                      value={s.reps ?? 0}
-                      step={1}
-                      min={0}
-                      completed={s.completed}
-                      onChange={(next) => onUpdateSet(s.id, { reps: next })}
-                    />
-                  </View>
-                </>
-              )}
-
-              <View style={styles.colCheck}>
-                <Pressable
-                  onPress={() => onToggleSet(s.id)}
-                  style={({ pressed }) => [
-                    styles.checkBtn,
-                    s.completed && styles.checkBtnDone,
-                    pressed && { transform: [{ scale: 0.9 }] },
+      {/* Chunky Set Rows */}
+      <View style={styles.setsContainer}>
+        {exerciseLog.sets.map((s, idx) => (
+          <View key={s.id} style={[styles.setRow, s.completed && styles.setRowDone]}>
+            <View style={styles.colSet}>
+              <View style={[styles.setBadge, s.completed && styles.setBadgeDone]}>
+                <Text
+                  style={[
+                    styles.setBadgeText,
+                    TABULAR_NUMS,
+                    s.completed && styles.setBadgeTextDone,
                   ]}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: s.completed }}
                 >
-                  <Ionicons
-                    name="checkmark"
-                    size={17}
-                    color={s.completed ? COLORS.white : COLORS.inkMuted}
-                  />
-                </Pressable>
+                  {idx + 1}
+                </Text>
               </View>
             </View>
-          ))}
-        </View>
 
-        {/* Footer Controls */}
-        <View style={styles.footerRow}>
+            {isDuration ? (
+              <View style={styles.colDuration}>
+                <StepperInput
+                  value={
+                    useMinutes
+                      ? Math.round((s.durationSec ?? 60) / 60)
+                      : Math.round(s.durationSec ?? 60)
+                  }
+                  step={useMinutes ? 1 : 15}
+                  min={1}
+                  completed={s.completed}
+                  onChange={(next) =>
+                    onUpdateSet(s.id, {
+                      durationSec: useMinutes ? next * 60 : next,
+                    })
+                  }
+                />
+              </View>
+            ) : (
+              <>
+                <View style={styles.colNum}>
+                  <StepperInput
+                    value={s.weightKg ?? 0}
+                    step={2.5}
+                    min={0}
+                    isDecimal
+                    completed={s.completed}
+                    onChange={(next) => onUpdateSet(s.id, { weightKg: next })}
+                  />
+                </View>
+                <View style={styles.colNum}>
+                  <StepperInput
+                    value={s.reps ?? 0}
+                    step={1}
+                    min={0}
+                    completed={s.completed}
+                    onChange={(next) => onUpdateSet(s.id, { reps: next })}
+                  />
+                </View>
+              </>
+            )}
+
+            <View style={styles.colCheck}>
+              <Pressable
+                onPress={() => onToggleSet(s.id)}
+                style={({ pressed }) => [
+                  styles.checkBtn,
+                  s.completed && styles.checkBtnDone,
+                  pressed && { transform: [{ translateY: 2 }] },
+                ]}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: s.completed }}
+              >
+                <Ionicons
+                  name="checkmark"
+                  size={18}
+                  color={s.completed ? COLORS.white : COLORS.inkMuted}
+                />
+              </Pressable>
+            </View>
+          </View>
+        ))}
+      </View>
+
+      {/* Compact Add/Remove Row */}
+      <View style={styles.footerRow}>
+        <Pressable
+          onPress={onAddSet}
+          style={({ pressed }) => [styles.miniChipBtn, pressed && { opacity: 0.75 }]}
+        >
+          <Ionicons name="add" size={14} color={COLORS.blueDark} />
+          <Text style={styles.miniChipBtnText}>+1 组</Text>
+        </Pressable>
+        {totalCount > 1 && (
           <Pressable
-            onPress={onAddSet}
-            style={({ pressed }) => [styles.addSetBtn, pressed && { opacity: 0.8 }]}
+            onPress={() => onRemoveSet(exerciseLog.sets[totalCount - 1].id)}
+            style={({ pressed }) => [styles.miniDelBtn, pressed && { opacity: 0.7 }]}
           >
-            <Ionicons name="add" size={14} color={COLORS.primaryDark} />
-            <Text style={styles.addSetText}>加一组</Text>
+            <Text style={styles.miniDelText}>−1 组</Text>
           </Pressable>
-          {totalCount > 1 && (
-            <Pressable
-              onPress={() => onRemoveSet(exerciseLog.sets[totalCount - 1].id)}
-              style={({ pressed }) => [styles.removeSetBtn, pressed && { opacity: 0.7 }]}
-            >
-              <Ionicons name="remove" size={14} color={COLORS.inkMuted} />
-              <Text style={styles.removeSetText}>减一组</Text>
-            </Pressable>
-          )}
-        </View>
+        )}
       </View>
     </View>
   );
@@ -316,22 +294,14 @@ export function ExerciseCard({
 
 const styles = StyleSheet.create({
   card: {
-    ...SHADOW_CARD,
-    flexDirection: 'row',
-    overflow: 'hidden',
-    marginBottom: 14,
+    ...DUO_CARD,
+    padding: 14,
+    marginBottom: 12,
   },
   cardDone: {
-    borderColor: COLORS.successBorder,
-    borderBottomColor: COLORS.success,
-    backgroundColor: '#FBFFFD',
-  },
-  accentStripe: {
-    width: 5,
-  },
-  cardBody: {
-    flex: 1,
-    padding: 13,
+    borderColor: COLORS.duoGreenBorder,
+    borderBottomColor: COLORS.duoGreen,
+    backgroundColor: '#FAFFF5',
   },
   headerRow: {
     flexDirection: 'row',
@@ -346,50 +316,36 @@ const styles = StyleSheet.create({
   titleBlock: {
     flex: 1,
   },
-  badgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 5,
-    marginBottom: 3,
-  },
-  catPill: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  catText: {
-    fontSize: 10,
-    fontWeight: '800',
-  },
-  equipmentText: {
-    fontSize: 11,
-    color: COLORS.inkMuted,
-    fontWeight: '600',
-  },
-  doneRibbon: {
-    backgroundColor: COLORS.successSoft,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  doneRibbonText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: COLORS.successDark,
-  },
   exerciseName: {
     fontSize: 16,
     fontWeight: '900',
-    color: COLORS.ink,
-    letterSpacing: -0.2,
+    color: COLORS.inkStrong,
   },
-  memoryHint: {
+  chipsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 4,
+  },
+  catPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+  },
+  catText: {
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '800',
+  },
+  prChip: {
+    backgroundColor: COLORS.goldSoft,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 8,
+  },
+  prChipText: {
+    fontSize: 11,
+    fontWeight: '800',
     color: COLORS.goldDark,
-    marginTop: 2,
   },
   headerActions: {
     flexDirection: 'row',
@@ -412,31 +368,29 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 8,
     marginBottom: 10,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: COLORS.goldBorder,
   },
   tipsText: {
     fontSize: 12,
-    color: '#92400E',
+    color: '#855800',
     lineHeight: 17,
+    fontWeight: '600',
   },
   tableHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 2,
-    paddingBottom: 6,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F0EDE5',
+    paddingHorizontal: 4,
+    marginBottom: 5,
   },
   colHeader: {
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '900',
     color: COLORS.inkMuted,
     textAlign: 'center',
-    letterSpacing: 0.3,
   },
   colSet: {
-    width: 30,
+    width: 28,
     alignItems: 'center',
   },
   colNum: {
@@ -452,7 +406,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   setsContainer: {
-    marginTop: 7,
     gap: 6,
   },
   setRow: {
@@ -460,122 +413,116 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 5,
     paddingHorizontal: 4,
-    borderRadius: 13,
-    backgroundColor: COLORS.cardSoft,
-    borderWidth: 1,
-    borderColor: '#F0EDE5',
+    borderRadius: 14,
+    backgroundColor: COLORS.bg,
+    borderWidth: 1.5,
+    borderColor: '#EEEEEE',
   },
   setRowDone: {
-    backgroundColor: COLORS.successSoft,
-    borderColor: COLORS.successBorder,
+    backgroundColor: COLORS.duoGreenSoft,
+    borderColor: COLORS.duoGreenBorder,
   },
-  setIndexBadge: {
+  setBadge: {
     width: 22,
     height: 22,
     borderRadius: 7,
     backgroundColor: COLORS.white,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: COLORS.border,
   },
-  setIndexBadgeDone: {
-    backgroundColor: COLORS.success,
-    borderColor: COLORS.successDark,
+  setBadgeDone: {
+    backgroundColor: COLORS.duoGreen,
+    borderColor: COLORS.duoGreenDark,
   },
-  setIndexText: {
+  setBadgeText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '900',
     color: COLORS.inkSecondary,
   },
-  setIndexTextDone: {
+  setBadgeTextDone: {
     color: COLORS.white,
   },
   stepperWrap: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: COLORS.white,
-    borderRadius: 10,
-    borderWidth: 1,
+    borderRadius: 11,
+    borderWidth: 1.5,
     borderColor: COLORS.border,
     height: 34,
     overflow: 'hidden',
   },
   stepperWrapDone: {
-    borderColor: COLORS.successBorder,
-    backgroundColor: '#FFFFFF',
+    borderColor: COLORS.duoGreenBorder,
   },
   stepBtn: {
     width: 26,
     height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#F8F6F0',
+    backgroundColor: '#F5F6F8',
   },
   stepBtnPressed: {
-    backgroundColor: COLORS.primarySoft,
+    backgroundColor: COLORS.blueSoft,
   },
   stepperInput: {
     flex: 1,
     minWidth: 32,
     textAlign: 'center',
     fontSize: 14,
-    fontWeight: '800',
-    color: COLORS.ink,
+    fontWeight: '900',
+    color: COLORS.inkStrong,
     paddingVertical: 0,
-    paddingHorizontal: 2,
   },
   stepperInputDone: {
-    color: COLORS.successDark,
+    color: COLORS.duoGreenDark,
   },
   checkBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
+    width: 36,
+    height: 36,
+    borderRadius: 12,
     backgroundColor: COLORS.white,
-    borderWidth: 1.5,
-    borderColor: COLORS.borderStrong,
+    borderWidth: 2,
+    borderColor: COLORS.border,
+    borderBottomWidth: 3.5,
+    borderBottomColor: COLORS.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
   },
   checkBtnDone: {
-    backgroundColor: COLORS.success,
-    borderColor: COLORS.successDark,
-    borderBottomWidth: 3,
+    backgroundColor: COLORS.duoGreen,
+    borderColor: COLORS.duoGreenDark,
+    borderBottomColor: COLORS.duoGreenDark,
   },
   footerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 10,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: '#F2EFE8',
+    marginTop: 9,
   },
-  addSetBtn: {
+  miniChipBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: 2,
+    backgroundColor: COLORS.blueSoft,
     paddingVertical: 5,
     paddingHorizontal: 10,
-    borderRadius: 9,
-    backgroundColor: COLORS.primarySoft,
+    borderRadius: 10,
   },
-  addSetText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: COLORS.primaryDark,
+  miniChipBtnText: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: COLORS.blueDark,
   },
-  removeSetBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
+  miniDelBtn: {
     paddingVertical: 5,
     paddingHorizontal: 8,
   },
-  removeSetText: {
-    fontSize: 12,
-    fontWeight: '700',
+  miniDelText: {
+    fontSize: 11,
+    fontWeight: '800',
     color: COLORS.inkMuted,
   },
 });

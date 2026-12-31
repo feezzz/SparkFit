@@ -9,10 +9,9 @@ import {
   Text,
   View,
 } from 'react-native';
-import { COLORS, SHADOW_CARD, TABULAR_NUMS } from '../theme/tokens';
+import { COLORS, DUO_CARD, TABULAR_NUMS } from '../theme/tokens';
 import type { CheckInCelebration } from '../types/fitness';
 import { BadgeIcon } from './BadgeIcon';
-import { GradientSurface } from './GradientSurface';
 import { SparkyMascot } from './SparkyMascot';
 
 interface CheckInModalProps {
@@ -20,38 +19,19 @@ interface CheckInModalProps {
   onClose: () => void;
 }
 
-const CONFETTI_DOTS = [
-  { left: '9%', top: 18, color: '#FFE066', size: 10 },
-  { left: '21%', top: 48, color: '#A7F3D0', size: 8 },
-  { left: '34%', top: 14, color: '#FFFFFF', size: 9 },
-  { left: '66%', top: 16, color: '#FFE066', size: 11 },
-  { left: '79%', top: 42, color: '#FBCFE8', size: 9 },
-  { left: '88%', top: 20, color: '#FFFFFF', size: 8 },
-] as const;
-
 export function CheckInModal({ celebration, onClose }: CheckInModalProps) {
   const scaleAnim = useRef(new Animated.Value(0.84)).current;
-  const confettiAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (!celebration) return;
     scaleAnim.setValue(0.84);
-    confettiAnim.setValue(0);
-
-    Animated.parallel([
-      Animated.spring(scaleAnim, {
-        toValue: 1,
-        friction: 6,
-        tension: 90,
-        useNativeDriver: true,
-      }),
-      Animated.timing(confettiAnim, {
-        toValue: 1,
-        duration: 750,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [celebration, scaleAnim, confettiAnim]);
+    Animated.spring(scaleAnim, {
+      toValue: 1,
+      friction: 6,
+      tension: 90,
+      useNativeDriver: true,
+    }).start();
+  }, [celebration, scaleAnim]);
 
   if (!celebration) return null;
 
@@ -60,98 +40,58 @@ export function CheckInModal({ celebration, onClose }: CheckInModalProps) {
       <View style={styles.backdrop}>
         <Animated.View style={[styles.sheet, { transform: [{ scale: scaleAnim }] }]}>
           <ScrollView showsVerticalScrollIndicator={false}>
-            {/* Celebratory Gradient Top Stage */}
-            <GradientSurface preset="sunset" borderRadius={0} style={styles.heroBanner}>
-              {CONFETTI_DOTS.map((dot, idx) => (
-                <Animated.View
-                  key={idx}
-                  pointerEvents="none"
-                  style={[
-                    styles.confettiDot,
-                    {
-                      left: dot.left,
-                      top: dot.top,
-                      width: dot.size,
-                      height: dot.size,
-                      borderRadius: dot.size / 2,
-                      backgroundColor: dot.color,
-                      opacity: confettiAnim,
-                      transform: [
-                        {
-                          translateY: confettiAnim.interpolate({
-                            inputRange: [0, 1],
-                            outputRange: [-16, 6],
-                          }),
-                        },
-                      ],
-                    },
-                  ]}
-                />
-              ))}
-
-              <SparkyMascot mood="celebrate" size={102} onVibrantBg />
-              <Text style={styles.headline}>今日打卡成功！</Text>
-              <Text style={styles.subtitle}>{celebration.workoutTitle}</Text>
-            </GradientSurface>
+            {/* Chunky Duo Green Victory Top */}
+            <View style={styles.heroTop}>
+              <SparkyMascot mood="celebrate" size={96} onVibrantBg />
+              <Text style={styles.headline}>打卡成功！</Text>
+              <View style={styles.workoutPill}>
+                <Text style={styles.workoutPillText}>{celebration.workoutTitle}</Text>
+              </View>
+            </View>
 
             <View style={styles.body}>
               {celebration.leveledUp && (
-                <View style={styles.levelUpBanner}>
+                <View style={styles.levelUpCard}>
                   <Ionicons name="sparkles" size={18} color={COLORS.goldDark} />
                   <Text style={styles.levelUpText}>
-                    升级啦！Lv.{celebration.previousLevel} → Lv.{celebration.newLevel}「
+                    Lv.{celebration.previousLevel} → Lv.{celebration.newLevel}「
                     {celebration.newLevelTitle}」
                   </Text>
                 </View>
               )}
 
+              {/* 3 Bold Duo Stat Cards */}
               <View style={styles.statsRow}>
-                <View
-                  style={[
-                    styles.statPill,
-                    { backgroundColor: COLORS.goldSoft, borderColor: COLORS.goldBorder },
-                  ]}
-                >
-                  <Text style={[styles.statValue, TABULAR_NUMS, { color: COLORS.goldDark }]}>
-                    +{celebration.xpGained} XP
+                <View style={[styles.statBox, { borderColor: COLORS.gold, borderBottomColor: COLORS.goldDark }]}>
+                  <Text style={[styles.statNum, TABULAR_NUMS, { color: COLORS.goldDark }]}>
+                    +{celebration.xpGained}
                   </Text>
-                  <Text style={styles.statLabel}>获得经验</Text>
+                  <Text style={styles.statTag}>XP</Text>
                 </View>
-                <View
-                  style={[
-                    styles.statPill,
-                    { backgroundColor: COLORS.primarySoft, borderColor: COLORS.primaryBorder },
-                  ]}
-                >
-                  <Text style={[styles.statValue, TABULAR_NUMS, { color: COLORS.primaryDark }]}>
-                    🔥 {celebration.currentStreak} 天
+
+                <View style={[styles.statBox, { borderColor: COLORS.primary, borderBottomColor: COLORS.primaryDark }]}>
+                  <Text style={[styles.statNum, TABULAR_NUMS, { color: COLORS.primaryDark }]}>
+                    🔥 {celebration.currentStreak}
                   </Text>
-                  <Text style={styles.statLabel}>连续打卡</Text>
+                  <Text style={styles.statTag}>连击</Text>
                 </View>
-                <View
-                  style={[
-                    styles.statPill,
-                    { backgroundColor: COLORS.successSoft, borderColor: COLORS.successBorder },
-                  ]}
-                >
-                  <Text style={[styles.statValue, TABULAR_NUMS, { color: COLORS.successDark }]}>
+
+                <View style={[styles.statBox, { borderColor: COLORS.duoGreen, borderBottomColor: COLORS.duoGreenDark }]}>
+                  <Text style={[styles.statNum, TABULAR_NUMS, { color: COLORS.duoGreenDark }]}>
                     {celebration.completedSets}/{celebration.totalSets}
                   </Text>
-                  <Text style={styles.statLabel}>完成组数</Text>
+                  <Text style={styles.statTag}>组数</Text>
                 </View>
               </View>
 
               {celebration.newlyUnlockedBadges.length > 0 && (
-                <View style={styles.badgesBox}>
-                  <Text style={styles.badgesTitle}>🏅 解锁新成就徽章！</Text>
-                  <View style={styles.badgesList}>
+                <View style={styles.badgesWrap}>
+                  <Text style={styles.badgesTitle}>🏅 新勋章解锁</Text>
+                  <View style={styles.badgesRow}>
                     {celebration.newlyUnlockedBadges.map((b) => (
-                      <View key={b.id} style={styles.badgeItem}>
-                        <BadgeIcon badge={b} unlocked size={50} />
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.badgeName}>{b.title}</Text>
-                          <Text style={styles.badgeDesc}>{b.description}</Text>
-                        </View>
+                      <View key={b.id} style={styles.badgeCard}>
+                        <BadgeIcon badge={b} unlocked size={52} />
+                        <Text style={styles.badgeName}>{b.title}</Text>
                       </View>
                     ))}
                   </View>
@@ -160,9 +100,9 @@ export function CheckInModal({ celebration, onClose }: CheckInModalProps) {
 
               <Pressable
                 onPress={onClose}
-                style={({ pressed }) => [styles.confirmBtn, pressed && styles.confirmBtnPressed]}
+                style={({ pressed }) => [styles.duoConfirmBtn, pressed && styles.duoConfirmPressed]}
               >
-                <Text style={styles.confirmBtnText}>收下燃力奖励！</Text>
+                <Text style={styles.duoConfirmText}>继续加油</Text>
               </Pressable>
             </View>
           </ScrollView>
@@ -175,59 +115,65 @@ export function CheckInModal({ celebration, onClose }: CheckInModalProps) {
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.58)',
+    backgroundColor: 'rgba(20, 27, 43, 0.56)',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 20,
   },
   sheet: {
-    ...SHADOW_CARD,
+    ...DUO_CARD,
     width: '100%',
-    maxWidth: 390,
+    maxWidth: 376,
     maxHeight: '86%',
     overflow: 'hidden',
     borderRadius: 26,
   },
-  heroBanner: {
+  heroTop: {
+    backgroundColor: COLORS.duoGreen,
     alignItems: 'center',
     paddingTop: 22,
     paddingBottom: 18,
-    paddingHorizontal: 18,
-  },
-  confettiDot: {
-    position: 'absolute',
+    paddingHorizontal: 16,
+    borderBottomWidth: 4,
+    borderBottomColor: COLORS.duoGreenDark,
   },
   headline: {
-    fontSize: 23,
+    fontSize: 24,
     fontWeight: '900',
     color: COLORS.white,
-    marginTop: 8,
+    marginTop: 6,
   },
-  subtitle: {
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.9)',
-    fontWeight: '700',
-    marginTop: 4,
+  workoutPill: {
+    marginTop: 6,
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  workoutPillText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.white,
   },
   body: {
-    padding: 18,
+    padding: 16,
   },
-  levelUpBanner: {
+  levelUpCard: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 6,
     backgroundColor: COLORS.goldSoft,
-    borderWidth: 1.5,
-    borderColor: COLORS.goldBorder,
+    borderWidth: 2,
+    borderColor: COLORS.gold,
     borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
     marginBottom: 14,
-    justifyContent: 'center',
   },
   levelUpText: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '900',
     color: COLORS.goldDark,
   },
   statsRow: {
@@ -235,77 +181,76 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 16,
   },
-  statPill: {
+  statBox: {
     flex: 1,
-    borderRadius: 14,
-    borderWidth: 1.5,
+    backgroundColor: COLORS.white,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderBottomWidth: 4,
     paddingVertical: 10,
-    paddingHorizontal: 6,
     alignItems: 'center',
   },
-  statValue: {
-    fontSize: 15,
+  statNum: {
+    fontSize: 17,
     fontWeight: '900',
   },
-  statLabel: {
+  statTag: {
     fontSize: 11,
+    fontWeight: '800',
     color: COLORS.inkSecondary,
-    marginTop: 3,
-    fontWeight: '700',
+    marginTop: 2,
   },
-  badgesBox: {
+  badgesWrap: {
     backgroundColor: COLORS.bg,
     borderRadius: 16,
     padding: 12,
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: COLORS.border,
     marginBottom: 16,
+    alignItems: 'center',
   },
   badgesTitle: {
     fontSize: 13,
     fontWeight: '900',
-    color: COLORS.ink,
-    marginBottom: 8,
+    color: COLORS.inkStrong,
+    marginBottom: 10,
   },
-  badgesList: {
-    gap: 8,
-  },
-  badgeItem: {
+  badgesRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
     gap: 10,
+  },
+  badgeCard: {
     backgroundColor: COLORS.white,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: COLORS.goldBorder,
     padding: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    alignItems: 'center',
+    minWidth: 96,
   },
   badgeName: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: COLORS.ink,
-  },
-  badgeDesc: {
     fontSize: 12,
-    color: COLORS.inkSecondary,
-    marginTop: 2,
+    fontWeight: '900',
+    color: COLORS.inkStrong,
+    marginTop: 4,
   },
-  confirmBtn: {
-    width: '100%',
-    backgroundColor: COLORS.primary,
+  duoConfirmBtn: {
+    backgroundColor: COLORS.duoGreen,
     borderRadius: 16,
     paddingVertical: 14,
     alignItems: 'center',
     borderBottomWidth: 4,
-    borderBottomColor: COLORS.primaryDark,
+    borderBottomColor: COLORS.duoGreenDark,
   },
-  confirmBtnPressed: {
+  duoConfirmPressed: {
     transform: [{ translateY: 2 }],
     borderBottomWidth: 2,
   },
-  confirmBtnText: {
+  duoConfirmText: {
     color: COLORS.white,
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '900',
   },
 });

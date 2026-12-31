@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import React from 'react';
-import { Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { COLORS } from '../../src/theme/tokens';
 
 type SparkTabBarProps = Parameters<
@@ -12,17 +12,48 @@ interface TabMeta {
   label: string;
   activeIcon: keyof typeof Ionicons.glyphMap;
   inactiveIcon: keyof typeof Ionicons.glyphMap;
+  activeColor: string;
+  activeBg: string;
+  activeBorder: string;
 }
 
 const TAB_META: Record<string, TabMeta> = {
-  index: { label: '今日', activeIcon: 'flame', inactiveIcon: 'flame-outline' },
-  plans: { label: '计划', activeIcon: 'barbell', inactiveIcon: 'barbell-outline' },
-  calendar: { label: '日历', activeIcon: 'calendar', inactiveIcon: 'calendar-outline' },
-  profile: { label: '我的', activeIcon: 'trophy', inactiveIcon: 'trophy-outline' },
+  index: {
+    label: '今日',
+    activeIcon: 'flame',
+    inactiveIcon: 'flame-outline',
+    activeColor: COLORS.primaryDark,
+    activeBg: COLORS.primarySoft,
+    activeBorder: COLORS.primaryBorder,
+  },
+  plans: {
+    label: '计划',
+    activeIcon: 'barbell',
+    inactiveIcon: 'barbell-outline',
+    activeColor: COLORS.blueDark,
+    activeBg: COLORS.blueSoft,
+    activeBorder: COLORS.blueBorder,
+  },
+  calendar: {
+    label: '日历',
+    activeIcon: 'calendar',
+    inactiveIcon: 'calendar-outline',
+    activeColor: COLORS.duoGreenDark,
+    activeBg: COLORS.duoGreenSoft,
+    activeBorder: COLORS.duoGreenBorder,
+  },
+  profile: {
+    label: '我的',
+    activeIcon: 'trophy',
+    inactiveIcon: 'trophy-outline',
+    activeColor: COLORS.purpleDark,
+    activeBg: COLORS.purpleSoft,
+    activeBorder: COLORS.purpleBorder,
+  },
 };
 
 function SparkFitTabBar({ state, emitter, navigateToTab, insets }: SparkTabBarProps) {
-  const bottomPad = Math.max(insets.bottom, Platform.OS === 'ios' ? 16 : 8);
+  const bottomPad = Math.max(insets.bottom, Platform.OS === 'ios' ? 14 : 8);
 
   return (
     <View style={[styles.barOuter, { paddingBottom: bottomPad }]}>
@@ -33,6 +64,9 @@ function SparkFitTabBar({ state, emitter, navigateToTab, insets }: SparkTabBarPr
             label: route.name,
             activeIcon: 'ellipse',
             inactiveIcon: 'ellipse-outline',
+            activeColor: COLORS.blueDark,
+            activeBg: COLORS.blueSoft,
+            activeBorder: COLORS.blueBorder,
           };
 
           const onPress = () => {
@@ -52,18 +86,29 @@ function SparkFitTabBar({ state, emitter, navigateToTab, insets }: SparkTabBarPr
               onPress={onPress}
               accessibilityRole="tab"
               accessibilityState={{ selected: isFocused }}
-              style={({ pressed }) => [
-                styles.tabBtn,
-                pressed && { opacity: 0.78 },
-              ]}
+              style={({ pressed }) => [styles.tabBtn, pressed && { transform: [{ scale: 0.94 }] }]}
             >
-              <View style={[styles.pillWrap, isFocused && styles.pillWrapActive]}>
+              <View
+                style={[
+                  styles.duoTile,
+                  isFocused && {
+                    backgroundColor: meta.activeBg,
+                    borderColor: meta.activeBorder,
+                    borderWidth: 2,
+                  },
+                ]}
+              >
                 <Ionicons
                   name={isFocused ? meta.activeIcon : meta.inactiveIcon}
-                  size={21}
-                  color={isFocused ? COLORS.primary : COLORS.inkMuted}
+                  size={22}
+                  color={isFocused ? meta.activeColor : COLORS.inkMuted}
                 />
-                <Text style={[styles.tabLabel, isFocused && styles.tabLabelActive]}>
+                <Text
+                  style={[
+                    styles.tabLabel,
+                    isFocused && { color: meta.activeColor, fontWeight: '900' },
+                  ]}
+                >
                   {meta.label}
                 </Text>
               </View>
@@ -79,9 +124,7 @@ export default function TabsLayout() {
   return (
     <Tabs
       tabBar={(props) => <SparkFitTabBar {...props} />}
-      screenOptions={{
-        headerShown: false,
-      }}
+      screenOptions={{ headerShown: false }}
     >
       <Tabs.Screen name="index" options={{ title: '今日' }} />
       <Tabs.Screen name="plans" options={{ title: '计划' }} />
@@ -91,58 +134,39 @@ export default function TabsLayout() {
   );
 }
 
-const barShadow: ViewStyle =
-  Platform.OS === 'web'
-    ? ({
-        boxShadow: '0 -6px 24px rgba(21, 29, 44, 0.06)',
-      } as ViewStyle)
-    : {
-        shadowColor: '#151D2C',
-        shadowOffset: { width: 0, height: -4 },
-        shadowOpacity: 0.06,
-        shadowRadius: 12,
-        elevation: 10,
-      };
-
 const styles = StyleSheet.create({
   barOuter: {
     backgroundColor: COLORS.white,
-    borderTopWidth: 1,
+    borderTopWidth: 2,
     borderTopColor: COLORS.border,
-    paddingTop: 8,
+    paddingTop: 7,
     paddingHorizontal: 10,
-    ...barShadow,
   },
   barInner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 4,
+    gap: 6,
   },
   tabBtn: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pillWrap: {
+  duoTile: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 6,
-    paddingHorizontal: 14,
-    borderRadius: 16,
-    minWidth: 66,
-  },
-  pillWrapActive: {
-    backgroundColor: COLORS.primarySoft,
+    paddingVertical: 5,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: 'transparent',
+    minWidth: 64,
   },
   tabLabel: {
     fontSize: 11,
     fontWeight: '700',
     color: COLORS.inkMuted,
     marginTop: 2,
-  },
-  tabLabelActive: {
-    color: COLORS.primaryDark,
-    fontWeight: '800',
   },
 });

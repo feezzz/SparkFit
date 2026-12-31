@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -12,23 +12,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackupModal } from '../../src/components/BackupModal';
 import { BadgeIcon } from '../../src/components/BadgeIcon';
 import { ExerciseLibraryModal } from '../../src/components/ExerciseLibraryModal';
-import { GradientSurface } from '../../src/components/GradientSurface';
-import { getTrailing7DaysActivity } from '../../src/domain/workoutMemory';
 import { useFitness } from '../../src/store/FitnessContext';
-import {
-  AVATAR_PRESETS,
-  COLORS,
-  ELEVATED_HERO_SHADOW,
-  SHADOW_CARD,
-  TABULAR_NUMS,
-} from '../../src/theme/tokens';
+import { AVATAR_PRESETS, COLORS, DUO_CARD, TABULAR_NUMS } from '../../src/theme/tokens';
 import type { BadgeProgress } from '../../src/types/fitness';
 
 export default function ProfileScreen() {
   const {
     data,
-    todayDate,
     stats,
+    weeklyGoal,
     updateProfile,
     createExercise,
     updateExercise,
@@ -36,13 +28,6 @@ export default function ProfileScreen() {
     exportBackupJson,
     importBackupJson,
   } = useFitness();
-
-  const weeklyActivity = useMemo(
-    () => getTrailing7DaysActivity(data.logs, todayDate),
-    [data.logs, todayDate]
-  );
-  const maxWeeklySets = Math.max(4, ...weeklyActivity.map((d) => d.completedSets));
-  const weekCompletedDays = weeklyActivity.filter((d) => d.status === 'completed').length;
 
   const [editingProfile, setEditingProfile] = useState(false);
   const [nicknameDraft, setNicknameDraft] = useState(data.profile.nickname);
@@ -66,187 +51,189 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
+      {/* Clean Minimal Header */}
       <View style={styles.header}>
-        <View>
-          <Text style={styles.headerTitle}>我的成长</Text>
-          <Text style={styles.headerSub}>记录每一次突破与徽章解锁</Text>
-        </View>
-        <View style={styles.localPill}>
-          <Ionicons name="shield-checkmark" size={13} color={COLORS.successDark} />
-          <Text style={styles.localPillText}>本地离线</Text>
+        <Text style={styles.headerTitle}>我的</Text>
+        <View style={styles.offlinePill}>
+          <Ionicons name="shield-checkmark" size={13} color={COLORS.duoGreenDark} />
+          <Text style={styles.offlineText}>离线存储</Text>
         </View>
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {/* Vibrant Sunset-Gold Gamified Hero Profile Card */}
-        <GradientSurface
-          preset="sunset"
-          borderRadius={26}
-          style={[styles.profileHero, ELEVATED_HERO_SHADOW]}
-        >
-          <View style={styles.profileTopRow}>
+        {/* Compact Duolingo Character Hero Card */}
+        <View style={styles.heroCard}>
+          <View style={styles.heroTopRow}>
             <Pressable
               onPress={() => {
                 setNicknameDraft(data.profile.nickname);
                 setEditingProfile((v) => !v);
               }}
-              style={styles.avatarRing}
+              style={[
+                styles.avatarBox,
+                { backgroundColor: currentAvatar.bg, borderColor: currentAvatar.accent },
+              ]}
             >
-              <View style={[styles.avatarCircle, { backgroundColor: currentAvatar.bg }]}>
-                <Text style={styles.avatarEmoji}>{currentAvatar.emoji}</Text>
-              </View>
+              <Text style={styles.avatarEmoji}>{currentAvatar.emoji}</Text>
             </Pressable>
 
             <View style={{ flex: 1 }}>
               {editingProfile ? (
-                <View style={styles.editNameRow}>
+                <View style={styles.editRow}>
                   <TextInput
                     style={styles.nameInput}
                     value={nicknameDraft}
                     onChangeText={setNicknameDraft}
-                    maxLength={16}
+                    maxLength={14}
                     autoFocus
                     onSubmitEditing={handleSaveNickname}
                   />
-                  <Pressable onPress={handleSaveNickname} style={styles.saveNameBtn}>
-                    <Text style={styles.saveNameText}>保存</Text>
+                  <Pressable onPress={handleSaveNickname} style={styles.saveBtn}>
+                    <Text style={styles.saveBtnText}>好</Text>
                   </Pressable>
                 </View>
               ) : (
-                <View style={styles.nameDisplayRow}>
+                <View style={styles.nameRow}>
                   <Text style={styles.nickname}>{data.profile.nickname}</Text>
                   <Pressable
                     onPress={() => {
                       setNicknameDraft(data.profile.nickname);
                       setEditingProfile(true);
                     }}
-                    style={styles.editPenBtn}
+                    style={styles.penBtn}
                   >
-                    <Ionicons name="pencil" size={13} color={COLORS.white} />
+                    <Ionicons name="pencil" size={13} color={COLORS.inkSecondary} />
                   </Pressable>
                 </View>
               )}
 
-              <View style={styles.rankBadgeRow}>
-                <View style={styles.rankPill}>
-                  <Ionicons name="star" size={12} color="#FFE066" />
-                  <Text style={styles.rankPillText}>
+              <View style={styles.levelRow}>
+                <View style={styles.levelPill}>
+                  <Text style={styles.levelPillText}>
                     Lv.{stats.level} · {stats.levelTitle}
                   </Text>
                 </View>
-                <Text style={[styles.totalXpText, TABULAR_NUMS]}>{stats.totalXp} XP</Text>
+                <Text style={[styles.xpFrac, TABULAR_NUMS]}>
+                  {stats.xpIntoCurrentLevel}/{stats.xpForNextLevel} XP
+                </Text>
               </View>
             </View>
           </View>
 
-          {/* Avatar Picker Row when editing */}
           {editingProfile && (
-            <View style={styles.avatarPickerRow}>
+            <View style={styles.avatarRow}>
               {AVATAR_PRESETS.map((av) => {
-                const chosen = av.id === data.profile.avatarId;
+                const active = av.id === data.profile.avatarId;
                 return (
                   <Pressable
                     key={av.id}
                     onPress={() => updateProfile({ avatarId: av.id })}
                     style={[
-                      styles.avatarOption,
+                      styles.avatarChoice,
                       { backgroundColor: av.bg },
-                      chosen && styles.avatarOptionChosen,
+                      active && { borderColor: av.accent, borderWidth: 2.5 },
                     ]}
                   >
-                    <Text style={{ fontSize: 19 }}>{av.emoji}</Text>
+                    <Text style={{ fontSize: 18 }}>{av.emoji}</Text>
                   </Pressable>
                 );
               })}
             </View>
           )}
 
-          {/* Glossy XP Progress Bar */}
-          <View style={styles.xpHeaderRow}>
-            <Text style={styles.xpSub}>
-              距离 Lv.{stats.level + 1} 还差 {stats.xpForNextLevel - stats.xpIntoCurrentLevel} XP
-            </Text>
-            <Text style={[styles.xpSub, TABULAR_NUMS]}>
-              {stats.xpIntoCurrentLevel} / {stats.xpForNextLevel}
-            </Text>
-          </View>
+          {/* Chunky Duo Gold XP Bar */}
           <View style={styles.xpTrack}>
             <View
               style={[
                 styles.xpFill,
-                { width: `${Math.max(6, Math.min(100, Math.round(stats.levelProgress * 100)))}%` },
+                { width: `${Math.max(8, Math.min(100, Math.round(stats.levelProgress * 100)))}%` },
               ]}
             />
           </View>
+        </View>
 
-          {/* Embedded Frosted Lifetime Stats Strip */}
-          <View style={styles.glassStatsGrid}>
-            <View style={styles.glassStatItem}>
-              <Text style={[styles.glassStatNum, TABULAR_NUMS]}>{stats.totalCheckInDays}</Text>
-              <Text style={styles.glassStatLabel}>打卡天数</Text>
+        {/* Duolingo Iconic 2x2 Overview Stat Cards */}
+        <View style={styles.overviewGrid}>
+          <View style={[styles.overviewCard, { borderColor: COLORS.primaryBorder, borderBottomColor: COLORS.primary }]}>
+            <View style={[styles.overviewIcon, { backgroundColor: COLORS.primarySoft }]}>
+              <Ionicons name="flame" size={20} color={COLORS.primary} />
             </View>
-            <View style={styles.glassDivider} />
-            <View style={styles.glassStatItem}>
-              <Text style={[styles.glassStatNum, TABULAR_NUMS]}>{stats.totalCompletedSets}</Text>
-              <Text style={styles.glassStatLabel}>完成组数</Text>
+            <View>
+              <Text style={[styles.overviewNum, TABULAR_NUMS]}>{stats.currentStreak}</Text>
+              <Text style={styles.overviewLabel}>连击天数</Text>
             </View>
-            <View style={styles.glassDivider} />
-            <View style={styles.glassStatItem}>
-              <Text style={[styles.glassStatNum, TABULAR_NUMS]}>
+          </View>
+
+          <View style={[styles.overviewCard, { borderColor: COLORS.goldBorder, borderBottomColor: COLORS.gold }]}>
+            <View style={[styles.overviewIcon, { backgroundColor: COLORS.goldSoft }]}>
+              <Ionicons name="flash" size={20} color={COLORS.goldDark} />
+            </View>
+            <View>
+              <Text style={[styles.overviewNum, TABULAR_NUMS]}>{stats.totalXp}</Text>
+              <Text style={styles.overviewLabel}>总经验值</Text>
+            </View>
+          </View>
+
+          <View style={[styles.overviewCard, { borderColor: COLORS.blueBorder, borderBottomColor: COLORS.blue }]}>
+            <View style={[styles.overviewIcon, { backgroundColor: COLORS.blueSoft }]}>
+              <Ionicons name="calendar" size={19} color={COLORS.blue} />
+            </View>
+            <View>
+              <Text style={[styles.overviewNum, TABULAR_NUMS]}>{stats.totalCheckInDays}</Text>
+              <Text style={styles.overviewLabel}>累计打卡</Text>
+            </View>
+          </View>
+
+          <View style={[styles.overviewCard, { borderColor: COLORS.duoGreenBorder, borderBottomColor: COLORS.duoGreen }]}>
+            <View style={[styles.overviewIcon, { backgroundColor: COLORS.duoGreenSoft }]}>
+              <Ionicons name="barbell" size={19} color={COLORS.duoGreenDark} />
+            </View>
+            <View>
+              <Text style={[styles.overviewNum, TABULAR_NUMS]}>
                 {stats.totalStrengthVolumeKg >= 1000
                   ? `${(stats.totalStrengthVolumeKg / 1000).toFixed(1)}t`
                   : `${stats.totalStrengthVolumeKg}kg`}
               </Text>
-              <Text style={styles.glassStatLabel}>累计容量</Text>
+              <Text style={styles.overviewLabel}>总举重量</Text>
             </View>
           </View>
-        </GradientSurface>
+        </View>
 
-        {/* Trailing 7-Day Activity Rhythm Card */}
-        <View style={styles.rhythmCard}>
-          <View style={styles.rhythmHeader}>
-            <View>
-              <Text style={styles.rhythmTitle}>近 7 天燃力节奏</Text>
-              <Text style={styles.rhythmSub}>保持稳定训练频率，连击经验加成更高</Text>
-            </View>
-            <View style={styles.rhythmPill}>
-              <Text style={[styles.rhythmPillText, TABULAR_NUMS]}>
-                {weekCompletedDays} / 7 天
+        {/* Compact Duolingo Mon-Sun Flame Streak Card */}
+        <View style={styles.weekCard}>
+          <View style={styles.weekHead}>
+            <Text style={styles.weekTitle}>🔥 本周燃力</Text>
+            <View style={styles.weekGoalPill}>
+              <Text style={[styles.weekGoalText, TABULAR_NUMS]}>
+                {weeklyGoal.completedDays}/{weeklyGoal.targetDays} 天
               </Text>
             </View>
           </View>
 
-          <View style={styles.rhythmBarsRow}>
-            {weeklyActivity.map((day) => {
-              const isToday = day.date === todayDate;
-              const barPct =
-                day.status === 'completed'
-                  ? Math.max(28, Math.round((day.completedSets / maxWeeklySets) * 100))
-                  : day.status === 'rest'
-                    ? 24
-                    : 10;
+          <View style={styles.weekBubblesRow}>
+            {weeklyGoal.weekDays.map((day) => {
+              const isDone = day.status === 'completed';
+              const isRest = day.status === 'rest';
               return (
-                <View key={day.date} style={styles.rhythmCol}>
-                  <View style={styles.rhythmBarTrack}>
-                    <View
-                      style={[
-                        styles.rhythmBarFill,
-                        day.status === 'completed'
-                          ? styles.rhythmBarDone
-                          : day.status === 'rest'
-                            ? styles.rhythmBarRest
-                            : styles.rhythmBarNone,
-                        { height: `${barPct}%` },
-                      ]}
-                    />
-                  </View>
-                  <Text
+                <View key={day.date} style={styles.weekCol}>
+                  <View
                     style={[
-                      styles.rhythmDayLabel,
-                      isToday && styles.rhythmDayLabelToday,
+                      styles.weekBubble,
+                      isDone && styles.weekBubbleDone,
+                      isRest && styles.weekBubbleRest,
+                      day.isToday && !isDone && styles.weekBubbleToday,
                     ]}
                   >
-                    {isToday ? '今' : day.shortLabel}
+                    {isDone ? (
+                      <Ionicons name="flame" size={17} color={COLORS.white} />
+                    ) : isRest ? (
+                      <Ionicons name="moon" size={14} color={COLORS.inkSecondary} />
+                    ) : (
+                      <View style={styles.emptyDot} />
+                    )}
+                  </View>
+                  <Text style={[styles.weekDayText, day.isToday && styles.weekDayToday]}>
+                    {day.isToday ? '今' : day.shortLabel}
                   </Text>
                 </View>
               );
@@ -254,71 +241,61 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        {/* Tools & Management Section */}
-        <Text style={styles.sectionTitle}>内容库与数据安全</Text>
-        <View style={styles.toolsCard}>
+        {/* 2 Side-by-Side Square Visual Tool Cards */}
+        <View style={styles.toolsRow}>
           <Pressable
             onPress={() => setLibraryOpen(true)}
-            style={({ pressed }) => [styles.toolRow, pressed && styles.toolRowPressed]}
+            style={({ pressed }) => [
+              styles.toolSquareCard,
+              { borderColor: COLORS.primaryBorder, borderBottomColor: COLORS.primary },
+              pressed && styles.pressedDown,
+            ]}
           >
-            <View style={[styles.toolIcon, { backgroundColor: COLORS.primarySoft }]}>
-              <Ionicons name="fitness" size={20} color={COLORS.primary} />
+            <View style={[styles.toolIconCircle, { backgroundColor: COLORS.primarySoft }]}>
+              <Ionicons name="fitness" size={24} color={COLORS.primary} />
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.toolTitle}>动作库管理（增 / 删 / 改）</Text>
-              <Text style={styles.toolSub}>
-                已收录 {data.exercises.length} 个动作，覆盖 8 大训练部位
-              </Text>
-            </View>
-            <View style={styles.toolChevron}>
-              <Ionicons name="chevron-forward" size={16} color={COLORS.inkSecondary} />
+            <Text style={styles.toolCardTitle}>动作库</Text>
+            <View style={styles.toolBadge}>
+              <Text style={[styles.toolBadgeText, TABULAR_NUMS]}>{data.exercises.length} 项</Text>
             </View>
           </Pressable>
 
-          <View style={styles.toolDivider} />
-
           <Pressable
             onPress={() => setBackupOpen(true)}
-            style={({ pressed }) => [styles.toolRow, pressed && styles.toolRowPressed]}
+            style={({ pressed }) => [
+              styles.toolSquareCard,
+              { borderColor: COLORS.duoGreenBorder, borderBottomColor: COLORS.duoGreen },
+              pressed && styles.pressedDown,
+            ]}
           >
-            <View style={[styles.toolIcon, { backgroundColor: COLORS.successSoft }]}>
-              <Ionicons name="cloud-download-outline" size={20} color={COLORS.successDark} />
+            <View style={[styles.toolIconCircle, { backgroundColor: COLORS.duoGreenSoft }]}>
+              <Ionicons name="cloud-download" size={23} color={COLORS.duoGreenDark} />
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.toolTitle}>数据导出 / 导入备份（JSON）</Text>
-              <Text style={styles.toolSub}>一键导出本地存档，换机重装零丢失</Text>
-            </View>
-            <View style={styles.toolChevron}>
-              <Ionicons name="chevron-forward" size={16} color={COLORS.inkSecondary} />
+            <Text style={styles.toolCardTitle}>本地备份</Text>
+            <View style={[styles.toolBadge, { backgroundColor: COLORS.duoGreenSoft }]}>
+              <Text style={[styles.toolBadgeText, { color: COLORS.duoGreenDark }]}>JSON</Text>
             </View>
           </Pressable>
         </View>
 
-        {/* Achievement Badge Wall */}
-        <View style={styles.badgeSectionHeader}>
-          <Text style={styles.sectionTitle}>🏅 成就徽章墙</Text>
+        {/* Achievement Medal Wall */}
+        <View style={styles.badgeHeader}>
+          <Text style={styles.sectionTitle}>🏅 勋章墙</Text>
           <View style={styles.badgeCountPill}>
             <Text style={[styles.badgeCountText, TABULAR_NUMS]}>
-              已解锁 {unlockedCount} / {stats.badges.length}
+              {unlockedCount}/{stats.badges.length}
             </Text>
           </View>
         </View>
 
         {selectedBadge && (
-          <View style={styles.badgeDetailBanner}>
-            <BadgeIcon badge={selectedBadge.definition} unlocked={selectedBadge.unlocked} size={50} />
+          <View style={styles.badgePopover}>
+            <BadgeIcon badge={selectedBadge.definition} unlocked={selectedBadge.unlocked} size={46} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.badgeDetailTitle}>
-                {selectedBadge.definition.title}{' '}
-                {selectedBadge.unlocked ? '（已解锁 ✓）' : '（进行中）'}
-              </Text>
-              <Text style={styles.badgeDetailDesc}>{selectedBadge.definition.description}</Text>
-              <Text style={[styles.badgeDetailProg, TABULAR_NUMS]}>
-                进度：{Math.min(selectedBadge.current, selectedBadge.definition.target)} /{' '}
-                {selectedBadge.definition.target} {selectedBadge.definition.unit}
-              </Text>
+              <Text style={styles.popTitle}>{selectedBadge.definition.title}</Text>
+              <Text style={styles.popDesc}>{selectedBadge.definition.description}</Text>
             </View>
-            <Pressable onPress={() => setSelectedBadge(null)} style={styles.detailCloseBtn}>
+            <Pressable onPress={() => setSelectedBadge(null)} style={styles.popClose}>
               <Ionicons name="close" size={16} color={COLORS.inkSecondary} />
             </Pressable>
           </View>
@@ -335,27 +312,27 @@ export default function ProfileScreen() {
                   styles.badgeTile,
                   bp.unlocked && styles.badgeTileUnlocked,
                   selectedBadge?.definition.id === bp.definition.id && styles.badgeTileSelected,
-                  pressed && { transform: [{ scale: 0.97 }] },
+                  pressed && { transform: [{ scale: 0.96 }] },
                 ]}
               >
                 <BadgeIcon badge={bp.definition} unlocked={bp.unlocked} size={54} />
                 <Text
-                  style={[styles.badgeTileName, !bp.unlocked && styles.badgeTileNameLocked]}
+                  style={[styles.badgeName, !bp.unlocked && styles.badgeNameLocked]}
                   numberOfLines={1}
                 >
                   {bp.definition.title}
                 </Text>
 
                 {bp.unlocked ? (
-                  <View style={styles.unlockedMiniTag}>
-                    <Text style={styles.unlockedMiniText}>已获得</Text>
+                  <View style={styles.earnedPill}>
+                    <Text style={styles.earnedText}>已获得</Text>
                   </View>
                 ) : (
-                  <View style={styles.lockedProgWrap}>
-                    <View style={styles.lockedProgTrack}>
-                      <View style={[styles.lockedProgFill, { width: `${Math.max(4, pct)}%` }]} />
+                  <View style={styles.progWrap}>
+                    <View style={styles.progTrack}>
+                      <View style={[styles.progFill, { width: `${Math.max(5, pct)}%` }]} />
                     </View>
-                    <Text style={[styles.badgeTileProgress, TABULAR_NUMS]}>
+                    <Text style={[styles.progNum, TABULAR_NUMS]}>
                       {Math.min(bp.current, bp.definition.target)}/{bp.definition.target}
                     </Text>
                   </View>
@@ -394,385 +371,347 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 10,
   },
   headerTitle: {
-    fontSize: 23,
+    fontSize: 24,
     fontWeight: '900',
-    color: COLORS.ink,
-    letterSpacing: -0.3,
+    color: COLORS.inkStrong,
   },
-  headerSub: {
-    fontSize: 12,
-    color: COLORS.inkSecondary,
-    marginTop: 2,
-    fontWeight: '600',
-  },
-  localPill: {
+  offlinePill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: COLORS.successSoft,
-    borderWidth: 1,
-    borderColor: COLORS.successBorder,
+    backgroundColor: COLORS.duoGreenSoft,
+    borderWidth: 1.5,
+    borderColor: COLORS.duoGreenBorder,
     paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingVertical: 4,
     borderRadius: 999,
   },
-  localPillText: {
+  offlineText: {
     fontSize: 11,
-    fontWeight: '800',
-    color: COLORS.successDark,
+    fontWeight: '900',
+    color: COLORS.duoGreenDark,
   },
   content: {
     paddingHorizontal: 14,
-    paddingBottom: 36,
+    paddingBottom: 34,
   },
-  profileHero: {
-    padding: 16,
-    marginBottom: 18,
+  heroCard: {
+    ...DUO_CARD,
+    padding: 15,
+    marginBottom: 12,
   },
-  profileTopRow: {
+  heroTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 13,
+    gap: 12,
   },
-  avatarRing: {
-    padding: 3,
-    borderRadius: 23,
-    backgroundColor: 'rgba(255,255,255,0.38)',
-  },
-  avatarCircle: {
+  avatarBox: {
     width: 58,
     height: 58,
-    borderRadius: 20,
+    borderRadius: 19,
+    borderWidth: 2.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarEmoji: {
     fontSize: 28,
   },
-  nameDisplayRow: {
+  nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 6,
   },
   nickname: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '900',
-    color: COLORS.white,
-    letterSpacing: -0.2,
+    color: COLORS.inkStrong,
   },
-  editPenBtn: {
+  penBtn: {
     width: 26,
     height: 26,
     borderRadius: 9,
-    backgroundColor: 'rgba(255,255,255,0.22)',
+    backgroundColor: COLORS.bg,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  editNameRow: {
+  editRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
   nameInput: {
     flex: 1,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.bg,
     borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    borderWidth: 2,
+    borderColor: COLORS.blue,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
     fontSize: 14,
     fontWeight: '800',
-    color: COLORS.ink,
+    color: COLORS.inkStrong,
   },
-  saveNameBtn: {
-    backgroundColor: COLORS.slateDark,
+  saveBtn: {
+    backgroundColor: COLORS.duoGreen,
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 10,
+    borderBottomWidth: 3,
+    borderBottomColor: COLORS.duoGreenDark,
   },
-  saveNameText: {
+  saveBtnText: {
     color: COLORS.white,
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '900',
   },
-  rankBadgeRow: {
+  levelRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'space-between',
     marginTop: 6,
   },
-  rankPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(255,255,255,0.22)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.32)',
+  levelPill: {
+    backgroundColor: COLORS.goldSoft,
+    borderWidth: 1.5,
+    borderColor: COLORS.goldBorder,
     paddingHorizontal: 9,
-    paddingVertical: 3,
+    paddingVertical: 2,
     borderRadius: 999,
   },
-  rankPillText: {
+  levelPillText: {
     fontSize: 11,
-    fontWeight: '800',
-    color: COLORS.white,
+    fontWeight: '900',
+    color: COLORS.goldDark,
   },
-  totalXpText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: 'rgba(255,255,255,0.9)',
+  xpFrac: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: COLORS.inkSecondary,
   },
-  avatarPickerRow: {
+  avatarRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 13,
-    padding: 8,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.18)',
+    marginTop: 12,
   },
-  avatarOption: {
+  avatarChoice: {
     width: 42,
     height: 42,
     borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  avatarOptionChosen: {
-    borderWidth: 2.5,
-    borderColor: COLORS.white,
-    transform: [{ scale: 1.06 }],
-  },
-  xpHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 14,
-    marginBottom: 5,
-  },
-  xpSub: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: 'rgba(255,255,255,0.9)',
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
   },
   xpTrack: {
-    height: 8,
+    height: 11,
     borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.24)',
+    backgroundColor: COLORS.surfaceMuted,
     overflow: 'hidden',
+    marginTop: 12,
   },
   xpFill: {
     height: '100%',
     borderRadius: 999,
-    backgroundColor: '#FFE066',
+    backgroundColor: COLORS.gold,
   },
-  glassStatsGrid: {
+  overviewGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginBottom: 12,
+  },
+  overviewCard: {
+    ...DUO_CARD,
+    width: '48.3%',
+    flexGrow: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 14,
-    backgroundColor: 'rgba(21,29,44,0.18)',
-    borderRadius: 16,
-    paddingVertical: 11,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.16)',
+    gap: 10,
+    padding: 12,
   },
-  glassStatItem: {
-    flex: 1,
+  overviewIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  glassDivider: {
-    width: 1,
-    height: 26,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-  },
-  glassStatNum: {
-    fontSize: 18,
+  overviewNum: {
+    fontSize: 19,
     fontWeight: '900',
-    color: COLORS.white,
+    color: COLORS.inkStrong,
   },
-  glassStatLabel: {
+  overviewLabel: {
     fontSize: 11,
-    fontWeight: '700',
-    color: 'rgba(255,255,255,0.82)',
-    marginTop: 2,
+    fontWeight: '800',
+    color: COLORS.inkSecondary,
   },
-  rhythmCard: {
-    ...SHADOW_CARD,
-    padding: 15,
-    marginBottom: 18,
+  weekCard: {
+    ...DUO_CARD,
+    padding: 14,
+    marginBottom: 12,
   },
-  rhythmHeader: {
+  weekHead: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 12,
   },
-  rhythmTitle: {
-    fontSize: 15,
+  weekTitle: {
+    fontSize: 14,
     fontWeight: '900',
-    color: COLORS.ink,
+    color: COLORS.inkStrong,
   },
-  rhythmSub: {
-    fontSize: 11,
-    color: COLORS.inkSecondary,
-    marginTop: 2,
-    fontWeight: '600',
-  },
-  rhythmPill: {
+  weekGoalPill: {
     backgroundColor: COLORS.primarySoft,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: COLORS.primaryBorder,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 2,
     borderRadius: 999,
   },
-  rhythmPillText: {
+  weekGoalText: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: COLORS.primaryDark,
+  },
+  weekBubblesRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  weekCol: {
+    alignItems: 'center',
+    gap: 5,
+  },
+  weekBubble: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: COLORS.bg,
+    borderWidth: 2,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  weekBubbleDone: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primaryDark,
+    borderBottomWidth: 3.5,
+  },
+  weekBubbleRest: {
+    backgroundColor: '#E8ECF2',
+    borderColor: '#CBD5E1',
+  },
+  weekBubbleToday: {
+    borderColor: COLORS.blue,
+    backgroundColor: COLORS.blueSoft,
+  },
+  emptyDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: '#D4D4D4',
+  },
+  weekDayText: {
     fontSize: 11,
     fontWeight: '800',
-    color: COLORS.primaryDark,
-  },
-  rhythmBarsRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  rhythmCol: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 6,
-  },
-  rhythmBarTrack: {
-    width: '100%',
-    maxWidth: 26,
-    height: 54,
-    borderRadius: 10,
-    backgroundColor: COLORS.surfaceMuted,
-    justifyContent: 'flex-end',
-    overflow: 'hidden',
-    padding: 3,
-  },
-  rhythmBarFill: {
-    width: '100%',
-    borderRadius: 7,
-  },
-  rhythmBarDone: {
-    backgroundColor: COLORS.primary,
-  },
-  rhythmBarRest: {
-    backgroundColor: '#94A3B8',
-  },
-  rhythmBarNone: {
-    backgroundColor: '#DDD8CC',
-  },
-  rhythmDayLabel: {
-    fontSize: 11,
-    fontWeight: '700',
     color: COLORS.inkMuted,
   },
-  rhythmDayLabelToday: {
-    color: COLORS.primaryDark,
+  weekDayToday: {
+    color: COLORS.blueDark,
     fontWeight: '900',
+  },
+  toolsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 18,
+  },
+  toolSquareCard: {
+    ...DUO_CARD,
+    flex: 1,
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    gap: 7,
+  },
+  pressedDown: {
+    transform: [{ translateY: 2 }],
+    borderBottomWidth: 2,
+  },
+  toolIconCircle: {
+    width: 46,
+    height: 46,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  toolCardTitle: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: COLORS.inkStrong,
+  },
+  toolBadge: {
+    backgroundColor: COLORS.primarySoft,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  toolBadgeText: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: COLORS.primaryDark,
+  },
+  badgeHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
   },
   sectionTitle: {
     fontSize: 15,
     fontWeight: '900',
-    color: COLORS.ink,
-    marginBottom: 10,
-  },
-  toolsCard: {
-    ...SHADOW_CARD,
-    overflow: 'hidden',
-    marginBottom: 20,
-  },
-  toolRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 13,
-  },
-  toolRowPressed: {
-    backgroundColor: COLORS.cardSoft,
-  },
-  toolIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  toolTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: COLORS.ink,
-  },
-  toolSub: {
-    fontSize: 11,
-    color: COLORS.inkSecondary,
-    marginTop: 2,
-    fontWeight: '600',
-  },
-  toolChevron: {
-    width: 28,
-    height: 28,
-    borderRadius: 10,
-    backgroundColor: COLORS.bg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  toolDivider: {
-    height: 1,
-    backgroundColor: '#F2EFE8',
-    marginLeft: 66,
-  },
-  badgeSectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 10,
+    color: COLORS.inkStrong,
   },
   badgeCountPill: {
     backgroundColor: COLORS.goldSoft,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: COLORS.goldBorder,
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 3,
     borderRadius: 999,
   },
   badgeCountText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '900',
     color: COLORS.goldDark,
   },
-  badgeDetailBanner: {
-    ...SHADOW_CARD,
+  badgePopover: {
+    ...DUO_CARD,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
     padding: 12,
     marginBottom: 12,
     borderColor: COLORS.goldBorder,
-    backgroundColor: '#FFFDF5',
+    backgroundColor: '#FFFDF4',
   },
-  badgeDetailTitle: {
+  popTitle: {
     fontSize: 14,
     fontWeight: '900',
-    color: COLORS.ink,
+    color: COLORS.inkStrong,
   },
-  badgeDetailDesc: {
+  popDesc: {
     fontSize: 12,
     color: COLORS.inkSecondary,
     marginTop: 2,
+    fontWeight: '600',
   },
-  badgeDetailProg: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: COLORS.goldDark,
-    marginTop: 3,
-  },
-  detailCloseBtn: {
+  popClose: {
     width: 28,
     height: 28,
     borderRadius: 9,
@@ -786,13 +725,13 @@ const styles = StyleSheet.create({
     gap: 9,
   },
   badgeTile: {
-    ...SHADOW_CARD,
+    ...DUO_CARD,
     borderRadius: 18,
     width: '31%',
     flexGrow: 1,
     maxWidth: '33%',
-    paddingVertical: 12,
-    paddingHorizontal: 7,
+    paddingVertical: 11,
+    paddingHorizontal: 6,
     alignItems: 'center',
   },
   badgeTileUnlocked: {
@@ -801,51 +740,51 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFDF6',
   },
   badgeTileSelected: {
-    borderColor: COLORS.primary,
+    borderColor: COLORS.blue,
   },
-  badgeTileName: {
+  badgeName: {
     fontSize: 12,
-    fontWeight: '800',
-    color: COLORS.ink,
-    marginTop: 7,
+    fontWeight: '900',
+    color: COLORS.inkStrong,
+    marginTop: 6,
     textAlign: 'center',
   },
-  badgeTileNameLocked: {
+  badgeNameLocked: {
     color: COLORS.inkMuted,
   },
-  unlockedMiniTag: {
+  earnedPill: {
     marginTop: 5,
     backgroundColor: COLORS.goldSoft,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 999,
   },
-  unlockedMiniText: {
+  earnedText: {
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '900',
     color: COLORS.goldDark,
   },
-  lockedProgWrap: {
+  progWrap: {
     width: '100%',
     alignItems: 'center',
     marginTop: 5,
     gap: 3,
   },
-  lockedProgTrack: {
-    width: '82%',
-    height: 4,
+  progTrack: {
+    width: '80%',
+    height: 5,
     borderRadius: 999,
     backgroundColor: COLORS.surfaceMuted,
     overflow: 'hidden',
   },
-  lockedProgFill: {
+  progFill: {
     height: '100%',
     borderRadius: 999,
-    backgroundColor: COLORS.inkMuted,
+    backgroundColor: COLORS.blue,
   },
-  badgeTileProgress: {
+  progNum: {
     fontSize: 10,
-    fontWeight: '700',
+    fontWeight: '800',
     color: COLORS.inkMuted,
   },
 });
